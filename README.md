@@ -67,6 +67,8 @@ The app is meant to live at https://baby-data-tracker.com: Worker `baby-data-tra
 - Publish a change: `npm test`, then `npm run deploy`. It updates the online tables first, then the app.
 - Secrets live only in Cloudflare: `npx wrangler secret put GOOGLE_CLIENT_SECRET`, and while the beta is invite-only,
   `BETA_EMAILS` (a JSON list of the emails allowed to start a family; anyone invited can join).
+- `/admin` shows usage counts (active families, sign-ups, entries, time of day) to the emails in the `ADMIN_EMAILS`
+  secret, also a JSON list. It reads only what the server keeps anyway and stores nothing new.
 - Full backup: `npx wrangler d1 export baby-data-tracker --remote --output ~/Backups/baby-data-tracker.sql`. It holds
   only sealed records, but keep it out of this folder anyway.
 - Never set `AUTH_MODE=local` on the deployed app: it turns test sign-in on.

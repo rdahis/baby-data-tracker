@@ -184,6 +184,69 @@ function need(ok, message = 'Only a parent in this family can do that.') {
 }
 const bump = (env, familyId) => env.DB.prepare('UPDATE families SET seq = seq + 1 WHERE id = ? RETURNING seq').bind(familyId);
 
+// ---- The owner's statistics page, /admin ----
+
+// Only emails in the ADMIN_EMAILS secret (a JSON list) may read it. Everyone else gets "Not found".
+function isAdmin(env, email) {
+  if (!env.ADMIN_EMAILS) return false;
+  try { return JSON.parse(env.ADMIN_EMAILS).map((e) => String(e).toLowerCase()).includes(email); } catch { return false; }
+}
+
+// Counts only, from what the server keeps anyway: when accounts and families were made, and when sealed records were
+// saved. Nothing new is stored for this. Records carry no person, so "active" means a family that saved something.
+// Days and hours are in one time zone, since each family's own is sealed.
+const ADMIN_ZONE = 'Australia/Melbourne';
+async function adminStats(env, me, url) {
+  if (!isAdmin(env, me.email)) throw new Problem(404, 'Not found.');
+  const days = Number(url.searchParams.get('days')) === 90 ? 90 : 30;
+  const span = days + 6; // six days more, so "active in the last 7 days" is complete on the first day shown
+  const since = stamp(Date.now() - (span + 1) * DAY);
+  const all = async (query, ...binds) => (await env.DB.prepare(query).bind(...binds).all()).results;
+  const hour = (column) => `substr(${column}, 1, 13)`; // '2026-12-29T05': one UTC hour
+
+  const [totals] = await all(`SELECT (SELECT COUNT(*) FROM users) AS accounts, (SELECT COUNT(*) FROM families) AS families,
+    (SELECT COUNT(*) FROM babies) AS babies, (SELECT COUNT(*) FROM records WHERE deleted_at IS NULL AND baby_id IS NOT NULL) AS entries`);
+  const signups = await all(`SELECT ${hour('created_at')} AS h, COUNT(*) AS n FROM users WHERE created_at >= ? GROUP BY h`, since);
+  const families = await all(`SELECT ${hour('created_at')} AS h, COUNT(*) AS n FROM families WHERE created_at >= ? GROUP BY h`, since);
+  // Entries are records about a baby. That includes the baby itself and a birth weight, saved when a family is made.
+  const entries = await all(`SELECT ${hour('created_at')} AS h, COUNT(*) AS n FROM records
+    WHERE deleted_at IS NULL AND baby_id IS NOT NULL AND created_at >= ? GROUP BY h`, since);
+  const saves = await all(`SELECT ${hour('created_at')} AS h, family_id FROM records WHERE deleted_at IS NULL AND created_at >= ?
+    UNION SELECT ${hour('updated_at')} AS h, family_id FROM records WHERE deleted_at IS NULL AND updated_at >= ?`, since, since);
+
+  // A UTC hour as a day and hour in ADMIN_ZONE. Its offsets are whole hours, so an hour maps to one local hour.
+  const format = new Intl.DateTimeFormat('en-CA', { timeZone: ADMIN_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+  const seen = new Map();
+  const local = (h) => {
+    if (!seen.has(h)) {
+      const p = Object.fromEntries(format.formatToParts(new Date(`${h}:00:00Z`)).map((x) => [x.type, x.value]));
+      seen.set(h, { day: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) });
+    }
+    return seen.get(h);
+  };
+  const today = local(stamp().slice(0, 13)).day;
+  const dayList = Array.from({ length: span }, (_, i) => stamp(Date.parse(today) - (span - 1 - i) * DAY).slice(0, 10));
+  const index = new Map(dayList.map((d, i) => [d, i]));
+  const shown = (i) => i !== undefined && i >= span - days;
+
+  const perDay = (rows) => {
+    const out = dayList.map(() => 0);
+    for (const r of rows) { const i = index.get(local(r.h).day); if (i !== undefined) out[i] += r.n; }
+    return out.slice(-days);
+  };
+  const byHour = Array(24).fill(0);
+  for (const r of entries) if (shown(index.get(local(r.h).day))) byHour[local(r.h).hour] += r.n;
+  const active = dayList.map(() => new Set());
+  for (const r of saves) { const i = index.get(local(r.h).day); if (i !== undefined) active[i].add(r.family_id); }
+  const weekly = dayList.map((_, i) => new Set(active.slice(Math.max(0, i - 6), i + 1).flatMap((set) => [...set])).size);
+
+  return {
+    zone: ADMIN_ZONE, days: dayList.slice(-days), totals,
+    active_daily: active.map((set) => set.size).slice(-days), active_weekly: weekly.slice(-days),
+    signups: perDay(signups), families: perDay(families), entries: perDay(entries), entries_by_hour: byHour,
+  };
+}
+
 function canCreate(env, email) {
   if (!env.BETA_EMAILS) return true;
   try { return JSON.parse(env.BETA_EMAILS).map((e) => String(e).toLowerCase()).includes(email); } catch { return false; }
@@ -399,6 +462,7 @@ async function route(request, env, out) {
     return { user: { id: me.id, email: me.email }, families: results, can_create: canCreate(env, me.email), local: env.AUTH_MODE === 'local' };
   }
   if (method === 'DELETE' && what === 'account') return deleteAccount(env, me, url, out);
+  if (method === 'GET' && what === 'admin' && familyId === 'stats') return adminStats(env, me, url);
   if (method === 'GET' && what === 'sync') return sync(env, me, url);
   if (method === 'POST' && what === 'records') return writeRecords(env, me, body);
   if (method === 'POST' && what === 'invites' && familyId === 'redeem') return redeemInvite(env, me, body);
