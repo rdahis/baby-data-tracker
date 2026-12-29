@@ -9,7 +9,7 @@ import * as cr from './crypto.js';
 import qrcode from './vendor/qrcode.js';
 
 const VERSION = '2.0';
-const TAGLINE = '<p class="tagline">Made with love by sleep deprived parents</p>';
+const TAGLINE = '<p class="tagline">Made with love by sleep deprived parents 🫶</p>';
 const $ = (sel, root = document) => root.querySelector(sel);
 const main = $('#main'), sheet = $('#sheet'), toast = $('#toast');
 const NAMES = { feeds: 'Feed', sleeps: 'Sleep', nappies: 'Nappy', pumps: 'Pump', weights: 'Weight' };
@@ -824,11 +824,11 @@ function welcome(invited) {
   const next = invited ? '/join' : '/';
   const err = LOGIN_ERRORS[new URLSearchParams(location.search).get('login')];
   setupScreen(`<section class="welcome">
-    <h2>${invited ? 'You were invited to a family' : 'A baby log for both parents'}</h2>
-    <p>${invited ? 'Sign in with Google to join. You will see the same entries as the person who invited you, and can add your own.' : 'Log feeds, sleep, nappies, pumping and weight from either phone. You both see the same entries straight away. They are encrypted on your phone, so we cannot read them.'}</p>
+    <h2>${invited ? 'You were invited to a family' : 'Feeds, sleep, nappies, pumping and weight, logged together.'}</h2>
+    <p>${invited ? 'Sign in with Google to join. You will see the same entries as the person who invited you, and can add your own.' : 'End-to-end encryption, plots, easy one-hand use, and more. All for free.'}</p>
     ${err ? `<p class="error">${esc(err)}</p>` : ''}
     <a class="big solid button" href="/auth/google?next=${encodeURIComponent(next)}">Sign in with Google</a>
-    <p class="today">We only get your email address from Google. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
+    <p class="today">Google only provides your email address. <a href="/privacy">Privacy</a> and <a href="/terms">Terms</a>.</p>
     ${invited ? '' : SCREENS}
     ${devSignIn(next)}
     ${TAGLINE}</section>`);

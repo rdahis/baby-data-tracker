@@ -1,9 +1,10 @@
-# Privacy policy (DRAFT)
+# Privacy policy
 
-> Draft for Ricardo and a lawyer to review before launch. Text in [brackets] still needs deciding.
+> Published 29 December 2026. The [Lawyer: ...] notes are questions for a lawyer's review (launch checklist, step 7)
+> and are left out of the web page.
 > The published version becomes `public/privacy.html` at https://baby-data-tracker.com/privacy.
 
-Last updated: [date]
+Last updated: 29 December 2026
 
 Baby Data Tracker ("the app") helps parents log their baby's feeds, sleep, nappies, pumping and weight. It is run by
 Ricardo Dahis, Melbourne, Australia ("we"). Contact: hello@baby-data-tracker.com.

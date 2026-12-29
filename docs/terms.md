@@ -1,9 +1,10 @@
-# Terms of use (DRAFT)
+# Terms of use
 
-> Draft for Ricardo and a lawyer to review before launch. Text in [brackets] still needs deciding.
+> Published 29 December 2026. The [Lawyer: ...] notes are questions for a lawyer's review (launch checklist, step 7)
+> and are left out of the web page.
 > The published version becomes `public/terms.html` at https://baby-data-tracker.com/terms.
 
-Last updated: [date]
+Last updated: 29 December 2026
 
 These terms apply when you use Baby Data Tracker ("the app"), run by Ricardo Dahis ("we"). By creating an account
 or joining a family, you agree to them and to the privacy policy.
@@ -11,7 +12,7 @@ or joining a family, you agree to them and to the privacy policy.
 ## 1. The service
 
 The app lets parents and carers log a baby's feeds, sleep, nappies, pumping and weight, and share the log within
-their family. It is free [during the beta]. We may change, pause or end the service. If we plan to end it, we will
+their family. It is free. We may change, pause or end the service. If we plan to end it, we will
 give at least 30 days' notice so you can download your data.
 
 ## 2. Your account
