@@ -8,7 +8,8 @@ import * as store from './store.js';
 import * as cr from './crypto.js';
 import qrcode from './vendor/qrcode.js';
 
-const VERSION = '2.0';
+const CODE_URL = 'https://github.com/rdahis/baby-data-tracker';
+const FEEDBACK = `<p class="today">Found a bug or have a suggestion? Email <a href="mailto:hello@baby-data-tracker.com">hello@baby-data-tracker.com</a> or <a href="${CODE_URL}/issues" target="_blank" rel="noopener">open an issue on GitHub</a>.</p>`;
 const TAGLINE = '<p class="tagline">Made with love by sleep deprived parents 🫶</p>';
 const $ = (sel, root = document) => root.querySelector(sel);
 const main = $('#main'), sheet = $('#sheet'), toast = $('#toast');
@@ -698,7 +699,7 @@ function drawSettings() {
       <button class="link danger" data-delete-account>Delete my account</button>
     </div></section>`;
 
-  html += `<footer class="about"><p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/sources">Sources</a> · Version ${VERSION}</p>${TAGLINE}</footer>`;
+  html += `<footer class="about"><p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/sources">Sources</a> · <a href="${CODE_URL}" target="_blank" rel="noopener">Code on GitHub</a></p>${FEEDBACK}${TAGLINE}</footer>`;
   main.innerHTML = html;
 }
 
@@ -817,7 +818,7 @@ const devSignIn = (next) => (!local ? '' : `<form class="card" data-dev><p class
   ${input('Name', 'as', 'text', '', 'pattern="[A-Za-z]+" autocomplete="off"')}<button class="big">Sign in as this person</button><input type="hidden" name="next" value="${esc(next)}"></form>`);
 // Trends screenshots for the sign-in page, taken from npm run demo (a made-up baby, not anyone's real entries).
 const SCREENS = `<figure class="screens">${[['feeds', 'Feeds per day and bottle milk against the target'], ['sleep', 'When the baby was asleep, day by day'], ['nappies', 'Wet and dirty nappies per day']]
-  .map(([k, alt]) => `<img src="/screens/trends-${k}.png" alt="${alt}" width="358" loading="lazy">`).join('')}<figcaption>The Trends screen, with made-up data.</figcaption></figure>`;
+  .map(([k, alt]) => `<img src="/screens/trends-${k}.png?v=2" alt="${alt}" width="358" loading="lazy">`).join('')}<figcaption>The Trends screen, with made-up data.</figcaption></figure>`;
 const LOGIN_ERRORS = { failed: 'Signing in did not work. Try again.', cancelled: 'Signing in was cancelled.', unavailable: 'Google sign-in is not set up on this server yet.' };
 
 function welcome(invited) {
@@ -829,8 +830,10 @@ function welcome(invited) {
     ${err ? `<p class="error">${esc(err)}</p>` : ''}
     <a class="big solid button" href="/auth/google?next=${encodeURIComponent(next)}">Sign in with Google</a>
     <p class="today">Google only provides your email address. <a href="/privacy">Privacy</a> and <a href="/terms">Terms</a>.</p>
+    <p class="today">Open source: <a href="${CODE_URL}" target="_blank" rel="noopener">see the code on GitHub</a>.</p>
     ${invited ? '' : SCREENS}
     ${devSignIn(next)}
+    ${FEEDBACK}
     ${TAGLINE}</section>`);
   const dev = $('[data-dev]', main);
   if (dev) dev.onsubmit = (e) => { e.preventDefault(); location.href = `/auth/dev?as=${encodeURIComponent(dev.elements.as.value)}&next=${encodeURIComponent(next)}`; };
