@@ -55,8 +55,10 @@ for (let i = 0; i < ids.length; i += 500) {
   const list = ids.slice(i, i + 500).map((x) => `'${x}'`).join(',');
   for (const row of d1(['--command', `SELECT id, created_at, updated_at FROM records WHERE id IN (${list})`])[0].results) now.set(row.id, row);
 }
-const moves = ids.filter((x) => now.has(x) && now.get(x).created_at > truth.get(x).created);
-console.log(`${now.size} of them are on the server; ${moves.length} would move earlier.`);
+// Entries logged in this app reach the server seconds after the phone stamped them. Only gaps over an hour are imports.
+const HOUR = 60 * 60 * 1000;
+const moves = ids.filter((x) => now.has(x) && Date.parse(now.get(x).created_at) - Date.parse(truth.get(x).created) > HOUR);
+console.log(`${now.size} of them are on the server; ${moves.length} were saved over an hour after they were logged and would move.`);
 if (!moves.length) process.exit(0);
 
 // A summary by the day the server has now, so the import moment shows up.
@@ -86,7 +88,9 @@ const dir = mkdtempSync(join(tmpdir(), 'fix-times-'));
 try {
   const sqlFile = join(dir, 'fix.sql');
   writeFileSync(sqlFile, fix.join('\n') + '\n');
-  d1(['--file', sqlFile]);
+  // --file prints progress, not JSON, so only its exit code is read here; the check below reads the result.
+  const local = localDir ? ['--persist-to', resolve(localDir)] : [];
+  execFileSync('npx', ['wrangler', 'd1', 'execute', 'baby-data-tracker', where, ...local, '-y', '--file', sqlFile], { stdio: ['ignore', 'ignore', 'inherit'] });
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
