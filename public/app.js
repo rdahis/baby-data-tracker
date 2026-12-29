@@ -825,7 +825,7 @@ function welcome(invited) {
   const err = LOGIN_ERRORS[new URLSearchParams(location.search).get('login')];
   setupScreen(`<section class="welcome">
     <h2>${invited ? 'You were invited to a family' : 'Feeds, sleep, nappies, pumping and weight, logged together.'}</h2>
-    <p>${invited ? 'Sign in with Google to join. You will see the same entries as the person who invited you, and can add your own.' : 'End-to-end encryption, plots, easy one-hand use, and more. All for free. No analytics, no ads.'}</p>
+    <p>${invited ? 'Sign in with Google to join. You will see the same entries as the person who invited you. You can also add your own.' : 'End-to-end encryption, plots, easy one-hand use, and more. All for free. No analytics, no ads.'}</p>
     ${err ? `<p class="error">${esc(err)}</p>` : ''}
     <a class="big solid button" href="/auth/google?next=${encodeURIComponent(next)}">Sign in with Google</a>
     <p class="today">Google only provides your email address. <a href="/privacy">Privacy</a> and <a href="/terms">Terms</a>.</p>
@@ -837,7 +837,7 @@ function welcome(invited) {
 }
 
 const consent = `<label class="check"><input type="checkbox" name="agree" required><span>I agree to the <a href="/terms" target="_blank">terms</a> and the
-  <a href="/privacy" target="_blank">privacy policy</a>. Entries about my baby's health are stored encrypted, and this app is not medical advice.</span></label>`;
+  <a href="/privacy" target="_blank">privacy policy</a>. Entries about my baby's health are stored end-to-end encrypted. This app is not medical advice.</span></label>`;
 
 // A family in five steps: you, the baby, the time zone, the recovery code, an invite.
 function onboarding() {
@@ -968,7 +968,7 @@ function joinScreen(secret) {
 
 function needKey(familyId) {
   setupScreen(`<form class="welcome" novalidate><h2>This phone needs your family's key</h2>
-    <p>Entries are encrypted, and the key never goes to the server. Bring it to this phone in one of two ways.</p>
+    <p>Entries are encrypted. The key never goes to the server. Bring it to this phone in one of two ways.</p>
     <h3>From a phone that has the app</h3><p>On that phone, open Settings, then Add a phone. Scan the code with this phone's camera, or open the link here.</p>
     <h3>With the recovery code</h3>${input('Recovery code', 'code', 'text', '', 'autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"')}
     <p class="error" role="alert" hidden></p><button class="big solid">Open with the code</button>
