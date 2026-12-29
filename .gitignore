@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
+*.csv
+*.sqlite*
+backup*.sql
+.DS_Store

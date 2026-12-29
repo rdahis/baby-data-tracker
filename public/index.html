@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Log feeds, sleep, nappies, pumping and weight with the other parent. Encrypted on your phone.">
+  <meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+  <title>Baby Data Tracker</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.json" crossorigin="use-credentials">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1 id="title">Log</h1>
+    <button id="settings" class="quiet" aria-pressed="false" hidden>Settings</button>
+  </header>
+  <p id="offline" role="status" hidden>Can't reach the app. What you see may be out of date.</p>
+  <main id="main"></main>
+  <nav aria-label="Screens">
+    <button data-tab="log">Log</button>
+    <button data-tab="history">History</button>
+    <button data-tab="trends">Trends</button>
+  </nav>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="sheet"></dialog>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  // The app for every family, at https://baby-data-tracker.com. The old app (Worker "baby-tracker", database "baby")
+  // is not touched by this file: it keeps running from its last deploy until Ricardo retires it.
+  "name": "baby-data-tracker",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-09-01",
+  "send_metrics": false,
+  // Served only at the custom domain. workers.dev and preview URLs stay off.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "baby-data-tracker.com", "custom_domain": true }],
+  // Unknown paths such as /join get index.html; /privacy, /terms and /sources are their own files.
+  // /__scheduled reaches the Worker so the tests can run the daily clean-up; deployed, it is a plain 404.
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/auth/*", "/__scheduled"], "not_found_handling": "single-page-application" },
+  // Once a day: erase entries deleted more than 30 days ago, and expired sessions and invites.
+  "triggers": { "crons": ["17 16 * * *"] },
+  // Logs keep errors and console lines only, never request bodies. No analytics.
+  "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "invocation_logs": false } },
+  // The client ID is not secret. GOOGLE_CLIENT_SECRET and BETA_EMAILS are secrets: npx wrangler secret put NAME
+  "vars": { "GOOGLE_CLIENT_ID": "236125216954-3hn8kckqjm53k419taaeebmleka081ts.apps.googleusercontent.com" },
+  "d1_databases": [
+    // database_id: the D1 database created 2026-12-29 with: npx wrangler d1 create baby-data-tracker --location oc
+    // Local commands use preview_database_id, a database on this Mac.
+    { "binding": "DB", "database_name": "baby-data-tracker", "database_id": "245698b6-cee7-4fee-87be-4fe853db8161",
+      "preview_database_id": "00000000-0000-0000-0000-000000000001", "migrations_dir": "migrations" }
+  ]
+}
