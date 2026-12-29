@@ -9,7 +9,7 @@ import * as cr from './crypto.js';
 import qrcode from './vendor/qrcode.js';
 
 const VERSION = '2.0';
-const TAGLINE = '<p class="tagline">Made with love by sleep deprived parents</p>';
+const TAGLINE = '<p class="tagline">Made with love by sleep deprived parents 🫶</p>';
 const $ = (sel, root = document) => root.querySelector(sel);
 const main = $('#main'), sheet = $('#sheet'), toast = $('#toast');
 const NAMES = { feeds: 'Feed', sleeps: 'Sleep', nappies: 'Nappy', pumps: 'Pump', weights: 'Weight' };
@@ -815,17 +815,21 @@ function setupScreen(html) {
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
 const devSignIn = (next) => (!local ? '' : `<form class="card" data-dev><p class="today">Test sign-in, on this computer only (npm run demo or npm run dev)</p>
   ${input('Name', 'as', 'text', '', 'pattern="[A-Za-z]+" autocomplete="off"')}<button class="big">Sign in as this person</button><input type="hidden" name="next" value="${esc(next)}"></form>`);
+// Trends screenshots for the sign-in page, taken from npm run demo (a made-up baby, not anyone's real entries).
+const SCREENS = `<figure class="screens">${[['feeds', 'Feeds per day and bottle milk against the target'], ['sleep', 'When the baby was asleep, day by day'], ['nappies', 'Wet and dirty nappies per day']]
+  .map(([k, alt]) => `<img src="/screens/trends-${k}.png" alt="${alt}" width="358" loading="lazy">`).join('')}<figcaption>The Trends screen, with made-up data.</figcaption></figure>`;
 const LOGIN_ERRORS = { failed: 'Signing in did not work. Try again.', cancelled: 'Signing in was cancelled.', unavailable: 'Google sign-in is not set up on this server yet.' };
 
 function welcome(invited) {
   const next = invited ? '/join' : '/';
   const err = LOGIN_ERRORS[new URLSearchParams(location.search).get('login')];
   setupScreen(`<section class="welcome">
-    <h2>${invited ? 'You were invited to a family' : 'Feeds, sleep, nappies, pumping and weight, logged together'}</h2>
-    <p>${invited ? 'Sign in with Google to join. You will see and log the same entries as the person who invited you.' : 'Two parents, one log, one-handed at 3am. Everything is encrypted on your phone before it leaves it, so nobody else can read it, including the people who run this app.'}</p>
+    <h2>${invited ? 'You were invited to a family' : 'Feeds, sleep, nappies, pumping and weight, logged together.'}</h2>
+    <p>${invited ? 'Sign in with Google to join. You will see the same entries as the person who invited you, and can add your own.' : 'End-to-end encryption, plots, easy one-hand use, and more. All for free.'}</p>
     ${err ? `<p class="error">${esc(err)}</p>` : ''}
     <a class="big solid button" href="/auth/google?next=${encodeURIComponent(next)}">Sign in with Google</a>
-    <p class="today">Google tells the app only your email address. <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
+    <p class="today">Google only provides your email address. <a href="/privacy">Privacy</a> and <a href="/terms">Terms</a>.</p>
+    ${invited ? '' : SCREENS}
     ${devSignIn(next)}
     ${TAGLINE}</section>`);
   const dev = $('[data-dev]', main);
