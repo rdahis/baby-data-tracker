@@ -52,6 +52,7 @@ breastfeed or bottle to another feed or give it one of its own.
 | `public/feeds.js` | Groups breastfeeds and bottles into feeds |
 | `public/summary.js` | Daily totals |
 | `public/goals.js` | Age, fluid target and expected wet nappies, from each baby's birth date |
+| `public/plan.js` | Next feed, next sleep and the day plan, from the baby's age and last 3 days |
 | `public/time.js` | The family's time zone and daylight saving |
 | `public/privacy.html`, `terms.html` | Made from `docs/privacy-policy.md` and `docs/terms.md` by `npm run pages` |
 | `src/worker.js` | Sign-in, families, invites, sync; stores sealed records |
