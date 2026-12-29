@@ -99,6 +99,30 @@ export function trail({ title, points, color, unit }) {
   return `<div class="chart"><h3>${esc(title)}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}. Values are in the table below.">${s}</svg></div>`;
 }
 
+// Weight against age in days, over reference curves (the WHO centiles), each named at its right end.
+// curves: [{name, bold, points: [[days, value]]}]; points: [{days, value, label}].
+export function growthChart({ title, curves, points, color, upTo }) {
+  const H = 190, base = H - 20, top = 8, right = W - 30;
+  const values = [...curves.flatMap((c) => c.points.map((p) => p[1])), ...points.map((p) => p.value)];
+  const step = Math.max(...values) - Math.min(...values) > 6 ? 2 : 1;
+  const min = Math.floor(Math.min(...values) / step) * step, max = Math.ceil(Math.max(...values) / step) * step;
+  const y = (v) => base - ((v - min) / (max - min)) * (base - top);
+  const x = (d) => LEFT + (d / upTo) * (right - LEFT);
+  let s = '';
+  for (let v = min; v <= max; v += step) s += `<line class="grid" x1="${LEFT}" x2="${right}" y1="${y(v)}" y2="${y(v)}"/><text x="${LEFT - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  // Weeks up to 13 weeks, months after that.
+  const weeks = upTo <= 91, unit = weeks ? 7 : 30.4375, gap = weeks ? (upTo > 49 ? 2 : 1) : upTo > 365 ? 3 : upTo > 183 ? 2 : 1;
+  for (let k = 0; k * unit <= upTo; k += gap) s += `<text x="${x(k * unit)}" y="${H - 4}" text-anchor="middle">${k}${k ? (weeks ? 'w' : 'm') : ''}</text>`;
+  for (const c of curves) {
+    s += `<polyline class="centile ${c.bold ? 'bold' : ''}" fill="none" points="${c.points.map(([d, v]) => `${x(d)},${y(v)}`).join(' ')}"/>`;
+    s += `<text x="${right + 3}" y="${y(c.points.at(-1)[1]) + 4}">${esc(c.name)}</text>`;
+  }
+  if (points.length > 1) s += `<polyline fill="none" stroke="${color}" stroke-width="2" points="${points.map((p) => `${x(p.days)},${y(p.value)}`).join(' ')}"/>`;
+  for (const p of points) s += `<circle cx="${x(p.days)}" cy="${y(p.value)}" r="4.5" fill="${color}" stroke="var(--surface)" stroke-width="2"/>`;
+  for (const p of points) s += `<circle class="hit" cx="${x(p.days)}" cy="${y(p.value)}" r="12" data-tip="${esc(p.label)}"/>`;
+  return `<div class="chart"><h3>${esc(title)}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}. Values are in the table below.">${s}</svg></div>`;
+}
+
 // One row per day, midnight to midnight: a bar wherever he was asleep, a tick at each feed, a dot at each nappy. Feeds are
 // passed in by the caller, so a feed of several breastfeeds and bottles can be one tick.
 // planned: [{start, end, tip}] drawn as dashed outlines; plannedFeeds: [{time, tip}] as faint ticks.

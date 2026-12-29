@@ -52,7 +52,7 @@ async function newFamily(cookie, name, timezone, babies) {
     await sealed(f, who, 'family', null, { timezone, recovery_code: f.code }),
     await sealed(f, who, 'member', null, { user_id: who, name }),
   ];
-  for (const b of f.babies) records.push(await sealed(f, who, 'baby', b.id, { name: b.name, birth_date: b.birth_date }));
+  for (const b of f.babies) records.push(await sealed(f, who, 'baby', b.id, { name: b.name, birth_date: b.birth_date, due_date: b.due_date ?? null, sex: b.sex ?? null }));
   await call(cookie, 'POST', '/api/families', { id: f.id, recovery_wrap: await cr.wrapForRecovery(recovery, f.id, f.keys.raw, 1), babies: f.babies.map((b) => b.id), records });
   return f;
 }
@@ -121,16 +121,18 @@ const daysAgo = (n) => { const d = new Date(Date.now() - n * DAY); return { birt
 
 const alex = await signIn('Alex'), sam = await signIn('Sam'), jo = await signIn('Jo'), kim = await signIn('Kim');
 const noa = daysAgo(21), twins = daysAgo(10);
-const a = await newFamily(alex, 'Alex', 'Australia/Melbourne', [{ name: 'Bubba', birth_date: noa.birth_date }]);
+// The twins were born at 34 weeks, so their due date is 6 weeks after their birth date.
+const twinsExtra = { birth_date: twins.birth_date, due_date: new Date(twins.born + 42 * DAY).toISOString().slice(0, 10) };
+const a = await newFamily(alex, 'Alex', 'Australia/Melbourne', [{ name: 'Bubba', birth_date: noa.birth_date, sex: 'female' }]);
 await join(alex, sam, a, 'Sam');
 const aParents = [await userId(alex), await userId(sam)];
 await save(alex, a, await makeDays(a, aParents, a.babies[0].id, noa.born, 'Australia/Melbourne'));
 
-const b = await newFamily(jo, 'Jo', 'America/Sao_Paulo', [{ name: 'Mia', birth_date: twins.birth_date }, { name: 'Leo', birth_date: twins.birth_date }]);
+const b = await newFamily(jo, 'Jo', 'America/Sao_Paulo', [{ name: 'Mia', ...twinsExtra, sex: 'female' }, { name: 'Leo', ...twinsExtra, sex: 'male' }]);
 await join(jo, kim, b, 'Kim');
 const bParents = [await userId(jo), await userId(kim)];
-await save(jo, b, await makeDays(b, bParents, b.babies[0].id, twins.born, 'America/Sao_Paulo', { birthWeight: 2900 }));
-await save(jo, b, await makeDays(b, bParents.toReversed(), b.babies[1].id, twins.born, 'America/Sao_Paulo', { birthWeight: 3100, pumps: false }));
+await save(jo, b, await makeDays(b, bParents, b.babies[0].id, twins.born, 'America/Sao_Paulo', { birthWeight: 2350 }));
+await save(jo, b, await makeDays(b, bParents.toReversed(), b.babies[1].id, twins.born, 'America/Sao_Paulo', { birthWeight: 2500, pumps: false }));
 
 // One "add a phone" link per person. They last an hour in the app; here a week, so the demo can be reopened.
 const links = [];

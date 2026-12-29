@@ -18,6 +18,10 @@ test('age bands: no bedtime before 8 weeks', () => {
   assert.equal(guide(G.ageDays('2027-02-10')).bed, '21:30'); // 8 weeks
   assert.equal(guide(G.ageDays('2027-03-20')).bed, '20:00'); // 3 months
   assert.equal(guide(-3).bed, null); // not born yet
+  // Born 6 weeks early: at 10 weeks old, 4 weeks corrected, still no bedtime.
+  const pre = goalsFor('2026-12-10', '2027-01-21');
+  assert.equal(planFor(entries(), fromLocal('2027-02-18T10:00'), pre).newborn, true);
+  assert.equal(planFor(entries(), fromLocal('2027-02-18T10:00'), G).newborn, false);
 });
 
 test('newborn with no history: age defaults, 6 hours ahead, no bedtime', () => {
