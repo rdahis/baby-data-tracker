@@ -1,5 +1,5 @@
 // Runs the app on this computer with two made-up families, in a separate database, so real entries are never touched.
-//   Family A: Alex and Sam, with Noa, born three weeks ago, in Melbourne.
+//   Family A: Alex and Sam, with Bubba, born three weeks ago, in Melbourne.
 //   Family B: Jo and Kim, with twins Mia and Leo, born ten days ago, in São Paulo.
 // Everything goes through the app's own API and is sealed with public/crypto.js, as a phone would do it.
 // It prints one link per person. Each opens the app signed in as that person, on a phone that holds the family key.
@@ -121,7 +121,7 @@ const daysAgo = (n) => { const d = new Date(Date.now() - n * DAY); return { birt
 
 const alex = await signIn('Alex'), sam = await signIn('Sam'), jo = await signIn('Jo'), kim = await signIn('Kim');
 const noa = daysAgo(21), twins = daysAgo(10);
-const a = await newFamily(alex, 'Alex', 'Australia/Melbourne', [{ name: 'Noa', birth_date: noa.birth_date }]);
+const a = await newFamily(alex, 'Alex', 'Australia/Melbourne', [{ name: 'Bubba', birth_date: noa.birth_date }]);
 await join(alex, sam, a, 'Sam');
 const aParents = [await userId(alex), await userId(sam)];
 await save(alex, a, await makeDays(a, aParents, a.babies[0].id, noa.born, 'Australia/Melbourne'));
