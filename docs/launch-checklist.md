@@ -3,6 +3,11 @@
 Claude does the code. These steps need Ricardo's own accounts, money or judgement. Do them in this order.
 Never paste a client secret, password or code into a chat: type secrets only into `npx wrangler secret put`.
 
+Status on 2026-12-29: the app is live at https://baby-data-tracker.com with open sign-up, and the old app is retired.
+Still open: two-factor login (step 5), the lawyer's checks (step 7), auto-renew for the domain (step 1) and one Google
+client (step 10). This repository, `rdahis/baby-data-tracker`, is the main one; the private `rdahis/baby-tracker` is
+an archive of the old history.
+
 ## 1. Domain
 
 - [x] Buy baby-data-tracker.com on Cloudflare Registrar (done 2026-12-29).
@@ -58,9 +63,10 @@ testing and production.
   - Authorized redirect URIs: `https://baby-data-tracker.com/auth/google/callback`.
   - Create.
 - [x] Give Claude the **client ID**. It is not secret.
-- [ ] Keep the **client secret** on screen and type it only when Claude asks you to run
+- [x] Keep the **client secret** on screen and type it only when Claude asks you to run
       `npx wrangler secret put GOOGLE_CLIENT_SECRET`.
-- [ ] Audience → Test users → add your Gmail and Mariana's. Until step 9, only test users can sign in.
+- [x] Audience → Test users → add your Gmail and Mariana's. Until step 9, only test users can sign in.
+      Not needed in the end: the app went to production the same day.
 
 ## 5. Accounts that can change the code (about 15 minutes)
 
@@ -84,6 +90,7 @@ Skipped for now (Ricardo, 2026-12-29). Do it before opening sign-ups beyond frie
       history that named the baby stays private in `rdahis/baby-tracker`.
 - [x] **Beta list.** Decide whose emails go in `BETA_EMAILS`, the people allowed to create a family at first.
       Decided: Ricardo's Gmail and Mariana's. The list lives only in the secret, never in the repo.
+      Removed on 2026-12-29: anyone who signs in with Google can create a family.
 - [x] **Countries.** Australia only during the beta, or everyone? Australia only is simpler under GDPR.
       Decided: everyone, so the GDPR questions in step 7 apply.
 
@@ -108,6 +115,8 @@ Also check one medical source yourself: the "usual 750 ml from week 4" line cite
 daily mean needs confirming (see `docs/multi-family.md`, section 8).
 
 ## 8. Going live (Claude runs each command, with your OK each time)
+
+Done 2026-12-29: all ten steps. The old entries (145 live) are in the new app, and the import file is deleted.
 
 The branch already works on this computer with `npm run demo`. Going live takes these steps, in order:
 
@@ -136,12 +145,17 @@ Then move your family in (details in `docs/multi-family.md`, section 9):
 
 ## 9. After the site is live and checked
 
-- [ ] Google Auth Platform → Audience → **Publish app** (moves from Testing to In production).
-- [ ] Branding → submit for **brand verification**. Google says this takes 2–3 business days and checks the domains
-      from step 3.
-- [ ] Remove `BETA_EMAILS` when you want open sign-up.
+- [x] Google Auth Platform → Audience → **Publish app** (moves from Testing to In production).
+- [x] Branding → submit for **brand verification**. Google says this takes 2–3 business days and checks the domains
+      from step 3. It passed in about a minute, and the branding is published.
+- [x] Remove `BETA_EMAILS` when you want open sign-up.
 
 ## 10. Retiring the old app (only once the new one is checked)
+
+Done 2026-12-29: steps 1 to 4. Both backups are in `~/Backups`, outside any repo.
+
+Still to do by hand: step 5 (Google's Delete button did nothing), and removing the Google identity provider that
+Cloudflare Zero Trust no longer uses (Zero Trust → Integrations → Identity providers).
 
 Claude runs each of these with your OK:
 
