@@ -32,12 +32,14 @@ function draw(s) {
   // Who uses it. Times in the page's zone; an account in two families has one row per family.
   const when = (t) => (t ? new Intl.DateTimeFormat('en-AU', { timeZone: s.zone, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(t)) : '—');
   const open = (t) => t.replace(/^<details><summary>[^<]*<\/summary>/, '').replace(/<\/details>$/, '');
-  const named = (t, label) => t.replace('Show as table', esc(label));
   html += section('People', 'pink',
     '<p class="today">Google emails, which the server keeps to contact people about their account. Names are encrypted, so they are not here.</p>'
     + open(table(['Email', 'Family', 'Role', 'Signed up', 'Last sign-in'],
-      s.accounts.map((a) => [a.email, a.family ? `Family ${a.family}` : 'none yet', a.role ?? '—', when(a.signed_up), when(a.last_login)])))
-    + named(table(['Family', 'Made', 'Entries', 'Last save'], s.family_list.map((f) => [`Family ${f.family}`, when(f.created), f.entries, when(f.last_save)])), 'Families'));
+      s.accounts.map((a) => [a.email, a.family ? `Family ${a.family}` : 'none yet', a.role ?? '—', when(a.signed_up), when(a.last_login)]))));
+  html += section('Families', 'orange',
+    '<p class="today">"Last 7 days" and "Last 30 days" count entries saved then. An active day is one the family saved or changed something on.</p>'
+    + open(table(['Family', 'Made', 'Entries', 'Last 7 days', 'Last 30 days', 'Active days of 30', 'Last save'],
+      s.family_list.map((f) => [`Family ${f.family}`, when(f.created), f.entries, f.entries_7, f.entries_30, f.active_days_30, when(f.last_save)]))));
 
   html += `<div class="chips">${[30, 90].map((n) => `<button data-range="${n}" aria-pressed="${range === n}">${n} days</button>`).join('')}</div>`;
 

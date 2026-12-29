@@ -264,7 +264,9 @@ test('the statistics page: only for ADMIN_EMAILS, counts only', async () => {
   const mine = s.accounts.find((a) => a.email === 'own@example.test');
   assert.deepEqual([mine.role, typeof mine.family, typeof mine.last_login], ['owner', 'number', 'string']);
   assert.equal(s.family_list.length, s.totals.families);
-  assert.ok(s.family_list.find((x) => x.family === mine.family).entries >= 2);
+  const fam = s.family_list.find((x) => x.family === mine.family);
+  assert.ok(fam.entries >= 2 && fam.entries_7 >= 2 && fam.entries_30 >= fam.entries_7);
+  assert.equal(fam.active_days_30, 1);
   assert.equal((await call(boss, 'GET', '/api/admin/stats?days=90')).body.days.length, 90);
 });
 

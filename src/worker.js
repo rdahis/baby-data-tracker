@@ -242,9 +242,13 @@ async function adminStats(env, me, url) {
 
   // Who has an account: the Google email, which the server keeps anyway. Names are sealed, so there are none here.
   // Families are numbered by when they were made, so their ids never leave the server.
+  // Entries in the last 7 and 30 days count records about a baby made in the last 7 × 24 and 30 × 24 hours.
+  const entriesSince = (column) => `(SELECT COUNT(*) FROM records r WHERE r.family_id = f.id AND r.deleted_at IS NULL
+    AND r.baby_id IS NOT NULL AND r.created_at >= ?) AS ${column}`;
   const familyRows = await all(`SELECT f.id, f.created_at, (SELECT COUNT(*) FROM records r WHERE r.family_id = f.id AND r.deleted_at IS NULL
-    AND r.baby_id IS NOT NULL) AS entries, (SELECT MAX(r.updated_at) FROM records r WHERE r.family_id = f.id) AS last_save
-    FROM families f ORDER BY f.created_at, f.id`);
+    AND r.baby_id IS NOT NULL) AS entries, ${entriesSince('entries_7')}, ${entriesSince('entries_30')},
+    (SELECT MAX(r.updated_at) FROM records r WHERE r.family_id = f.id) AS last_save
+    FROM families f ORDER BY f.created_at, f.id`, stamp(Date.now() - 7 * DAY), stamp(Date.now() - 30 * DAY));
   const familyNo = new Map(familyRows.map((f, i) => [f.id, i + 1]));
   const memberRows = await all(`SELECT u.email, u.created_at, u.last_login_at, m.family_id, m.role FROM users u
     LEFT JOIN members m ON m.user_id = u.id ORDER BY u.created_at, u.email, m.joined_at`);
@@ -252,7 +256,13 @@ async function adminStats(env, me, url) {
     email: m.email, signed_up: m.created_at, last_login: m.last_login_at,
     family: familyNo.get(m.family_id) ?? null, role: m.role ?? null,
   }));
-  const familyList = familyRows.map((f) => ({ family: familyNo.get(f.id), created: f.created_at, entries: f.entries, last_save: f.last_save }));
+  // Active days: of the last 30 days in ADMIN_ZONE, how many the family saved or changed something on, as in "Active families".
+  const activeDays = new Map();
+  active.forEach((set, i) => { if (i >= span - 30) for (const fam of set) activeDays.set(fam, (activeDays.get(fam) ?? 0) + 1); });
+  const familyList = familyRows.map((f) => ({
+    family: familyNo.get(f.id), created: f.created_at, entries: f.entries, entries_7: f.entries_7, entries_30: f.entries_30,
+    active_days_30: activeDays.get(f.id) ?? 0, last_save: f.last_save,
+  }));
 
   return {
     accounts, family_list: familyList,
