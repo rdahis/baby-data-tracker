@@ -284,7 +284,7 @@ The new screens and moved logic go into these files:
   included.
 - **`public/goals.js`:** takes the baby's birth date as an argument instead of `BIRTH_DAY`.
 - **The 22 places that named one family's baby, parents, birthday or timezone:** they now read the family's records.
-  A sentence such as "He woke up" now uses each baby's own name, as in "Noa woke up" or "Add Noa's weight".
+  A sentence such as "He woke up" now uses each baby's own name, as in "Bubba woke up" or "Add Bubba's weight".
 - **Twins:** a family with more than one baby gets a row of baby buttons at the top of Log, History and Trends.
 - **Tagline:** "Made with love by sleep deprived parents" appears as a quiet footer line in four places:
   - the welcome page, under the sign-in button

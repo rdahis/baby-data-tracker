@@ -226,8 +226,8 @@ test('bad entries are refused with a message', () => {
   assert.match(clean('feeds', { started_at: ago(1), kind: 'bottle', volume_ml: 60, milk: 'formula', feed_id: 'new' }).feed_id, /^[0-9a-f-]{36}$/);
   assert.equal('feed_id' in clean('feeds', { started_at: ago(1), kind: 'bottle', volume_ml: 60, milk: 'formula' }), false); // an edit keeps its feed
   assert.throws(() => cleanBaby({ name: ' ', birth_date: '2026-11-16' }), /name/);
-  assert.throws(() => cleanBaby({ name: 'Noa', birth_date: '2099-01-01' }), /future/);
-  assert.deepEqual(cleanBaby({ name: ' Noa ', birth_date: '2026-11-16' }), { name: 'Noa', birth_date: '2026-11-16' });
+  assert.throws(() => cleanBaby({ name: 'Bubba', birth_date: '2099-01-01' }), /future/);
+  assert.deepEqual(cleanBaby({ name: ' Bubba ', birth_date: '2026-11-16' }), { name: 'Bubba', birth_date: '2026-11-16' });
 });
 test('feed timer: switch adds the time to the side that was running, stop ends it', () => {
   const t0 = Date.parse('2026-12-27T01:00:00Z');

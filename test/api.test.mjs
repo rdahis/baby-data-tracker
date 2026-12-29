@@ -83,7 +83,7 @@ async function newFamily(cookie, me) {
   const records = [
     await sealed(f, uuid(), null, { type: 'family', timezone: 'Australia/Melbourne' }),
     await sealed(f, uuid(), null, { type: 'member', user_id: me, name: 'Ana' }),
-    await sealed(f, uuid(), f.baby, { type: 'baby', name: 'Noa', birth_date: '2026-11-16' }),
+    await sealed(f, uuid(), f.baby, { type: 'baby', name: 'Bubba', birth_date: '2026-11-16' }),
   ];
   const out = await call(cookie, 'POST', '/api/families', { id: f.id, recovery_wrap: await cr.wrapForRecovery(cr.newRecoveryBytes(), f.id, f.keys.raw, 1), babies: [f.baby], records });
   assert.equal(out.status, 200, JSON.stringify(out.body));
@@ -122,7 +122,7 @@ test('a family: created with sealed records, synced, and "nothing changed" is a 
   const names = [];
   for (const r of first.body.records) names.push((await cr.open(f.keys.record, cr.recordAad(f.id, r.id, r.baby_id, r.key_id), r.sealed)).type);
   assert.deepEqual(names.sort(), ['baby', 'family', 'member']);
-  assert.ok(!JSON.stringify(sql(`SELECT * FROM records WHERE family_id = '${f.id}'`)).includes('Noa'));
+  assert.ok(!JSON.stringify(sql(`SELECT * FROM records WHERE family_id = '${f.id}'`)).includes('Bubba'));
   assert.equal((await call(ana, 'GET', `/api/sync?family=${f.id}&since=${first.body.seq}`)).status, 204);
   // A new entry: only it comes back.
   const nappy = await sealed(f, uuid(), f.baby, { type: 'nappy', started_at: new Date().toISOString(), wet: 1, dirty: 0 });
