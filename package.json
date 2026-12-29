@@ -8,6 +8,7 @@
     "demo": "node scripts/demo.mjs",
     "pages": "node scripts/pages.mjs",
     "export-old": "node scripts/export-old.mjs",
+    "fix-import-times": "node scripts/fix-import-times.mjs",
     "deploy": "wrangler d1 migrations apply baby-data-tracker --remote && wrangler deploy",
     "test": "node --test test/*.test.mjs"
   },

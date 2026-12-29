@@ -240,7 +240,22 @@ async function adminStats(env, me, url) {
   for (const r of saves) { const i = index.get(local(r.h).day); if (i !== undefined) active[i].add(r.family_id); }
   const weekly = dayList.map((_, i) => new Set(active.slice(Math.max(0, i - 6), i + 1).flatMap((set) => [...set])).size);
 
+  // Who has an account: the Google email, which the server keeps anyway. Names are sealed, so there are none here.
+  // Families are numbered by when they were made, so their ids never leave the server.
+  const familyRows = await all(`SELECT f.id, f.created_at, (SELECT COUNT(*) FROM records r WHERE r.family_id = f.id AND r.deleted_at IS NULL
+    AND r.baby_id IS NOT NULL) AS entries, (SELECT MAX(r.updated_at) FROM records r WHERE r.family_id = f.id) AS last_save
+    FROM families f ORDER BY f.created_at, f.id`);
+  const familyNo = new Map(familyRows.map((f, i) => [f.id, i + 1]));
+  const memberRows = await all(`SELECT u.email, u.created_at, u.last_login_at, m.family_id, m.role FROM users u
+    LEFT JOIN members m ON m.user_id = u.id ORDER BY u.created_at, u.email, m.joined_at`);
+  const accounts = memberRows.map((m) => ({
+    email: m.email, signed_up: m.created_at, last_login: m.last_login_at,
+    family: familyNo.get(m.family_id) ?? null, role: m.role ?? null,
+  }));
+  const familyList = familyRows.map((f) => ({ family: familyNo.get(f.id), created: f.created_at, entries: f.entries, last_save: f.last_save }));
+
   return {
+    accounts, family_list: familyList,
     zone: ADMIN_ZONE, days: dayList.slice(-days), totals,
     active_daily: active.map((set) => set.size).slice(-days), active_weekly: weekly.slice(-days),
     signups: perDay(signups), families: perDay(families), entries: perDay(entries), entries_by_hour: byHour,
