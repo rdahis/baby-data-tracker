@@ -16,7 +16,7 @@ const at = (t) => new Date(t).toISOString();
 
 rmSync(dir, { recursive: true, force: true });
 execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'baby-data-tracker', '--local', '--persist-to', dir], { stdio: ['ignore', 'ignore', 'inherit'] });
-const server = spawn('npx', ['wrangler', 'dev', '--var', 'AUTH_MODE:local', '--port', String(port), '--local-upstream', `localhost:${port}`, '--persist-to', dir], { stdio: ['ignore', 'ignore', 'inherit'] });
+const server = spawn('npx', ['wrangler', 'dev', '--var', 'AUTH_MODE:local', '--var', 'ADMIN_EMAILS:["alex@example.test"]', '--port', String(port), '--local-upstream', `localhost:${port}`, '--persist-to', dir], { stdio: ['ignore', 'ignore', 'inherit'] });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => server.kill(s));
 server.on('exit', (code) => process.exit(code ?? 0));
 for (let i = 0; ; i++) {
@@ -144,4 +144,5 @@ execFileSync('npx', ['wrangler', 'd1', 'execute', 'baby-data-tracker', '--local'
 console.log(`\nDemo ready at ${base}. Each link opens the app as that person, once (open a new private window for each):\n`);
 for (const [name, family, link] of links) console.log(`  ${name.padEnd(5)} ${family}  ${link}`);
 console.log(`\nRecovery codes, to try "I have a recovery code" on a new phone:\n  family A  ${a.code}\n  family B  ${b.code}`);
-console.log(`\nAnyone else: ${base}/?as=Name signs in as a new person, who can start a family. Ctrl-C stops the demo.`);
+console.log(`\nAnyone else: ${base}/?as=Name signs in as a new person, who can start a family.`);
+console.log(`Usage statistics, for Alex only: ${base}/admin. Ctrl-C stops the demo.`);

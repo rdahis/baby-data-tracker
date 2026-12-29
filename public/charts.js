@@ -32,7 +32,8 @@ const legend = (series, lines) => (series.length + lines.length < 2 ? '' :
 
 // Columns per day. series: [{name, color, values}], stacked on top of each other or side by side.
 // lines: [{name, values, faint}], a dashed level per day to compare with. A null value draws nothing.
-export function columns({ title, days, series, lines = [], unit = '', stacked = true }) {
+// label turns a key in days into its text under the column (default: '29/12').
+export function columns({ title, days, series, lines = [], unit = '', stacked = true, label = shortDay }) {
   lines = lines.filter((l) => l.values.some((v) => v !== null));
   const H = 150, base = H - 20, top = 8;
   const totals = days.map((_, i) => series.reduce((a, s) => a + s.values[i], 0));
@@ -56,12 +57,12 @@ export function columns({ title, days, series, lines = [], unit = '', stacked = 
       const start = x0 + (band - w * series.length) / 2;
       series.forEach((s, k) => { marks += bar(start + k * w + 0.5, y(s.values[i]), w - 1.5, base - y(s.values[i]), s.color, true); });
     }
-    if ((days.length - 1 - i) % every(days.length) === 0) marks += `<text x="${x0 + band / 2}" y="${H - 4}" text-anchor="middle">${shortDay(day)}</text>`;
+    if ((days.length - 1 - i) % every(days.length) === 0) marks += `<text x="${x0 + band / 2}" y="${H - 4}" text-anchor="middle">${label(day)}</text>`;
     for (const l of lines) if (l.values[i] !== null) marks += `<line class="goal ${l.faint ? 'faint' : ''}" x1="${x0}" x2="${x0 + band}" y1="${y(l.values[i])}" y2="${y(l.values[i])}"/>`;
     const tip = series.map((s) => `${s.name}: ${s.values[i]}${unit}`);
     if (stacked && series.length > 1) tip.push(`Total: ${totals[i]}${unit}`);
     for (const l of lines) if (l.values[i] !== null) tip.push(`${l.name}: ${l.values[i]}${unit}`);
-    hits += `<rect class="hit" x="${x0}" y="0" width="${band}" height="${base}" data-tip="${esc([shortDay(day), ...tip].join('\n'))}"/>`;
+    hits += `<rect class="hit" x="${x0}" y="0" width="${band}" height="${base}" data-tip="${esc([label(day), ...tip].join('\n'))}"/>`;
   });
   return `<div class="chart"><h3>${esc(title)}</h3>${legend(series, lines)}
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}. Values are in the table below.">${yAxis(max, y)}${marks}${hits}</svg></div>`;

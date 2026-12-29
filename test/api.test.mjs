@@ -48,7 +48,7 @@ before(async () => {
   await new Promise((r) => google.listen(8798, '127.0.0.1', r));
   execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'baby-data-tracker', '--local', '--persist-to', dir], { stdio: 'ignore' });
   server = await startServer('AUTH_MODE:local', 'GOOGLE_CLIENT_ID:client-1', 'GOOGLE_CLIENT_SECRET:test-secret',
-    'GOOGLE_TOKEN_URL:http://127.0.0.1:8798/token', 'GOOGLE_CERTS_URL:http://127.0.0.1:8798/certs', `BETA_EMAILS:${JSON.stringify(BETA)}`);
+    'GOOGLE_TOKEN_URL:http://127.0.0.1:8798/token', 'GOOGLE_CERTS_URL:http://127.0.0.1:8798/certs', `BETA_EMAILS:${JSON.stringify(BETA)}`, 'ADMIN_EMAILS:["boss@example.test"]');
 });
 after(async () => {
   if (server) await stopServer(server);
@@ -240,6 +240,28 @@ test('while the beta list is set, only listed emails start a family; anyone can 
   assert.equal(out.status, 403);
   const ana = await signIn('Ana'), g = await newFamily(ana, await meOf(ana));
   assert.equal((await redeem(zed, (await invite(ana, g)).secret)).status, 200);
+});
+
+test('the statistics page: only for ADMIN_EMAILS, counts only', async () => {
+  assert.equal((await call(null, 'GET', '/api/admin/stats')).status, 401);
+  const own = await signIn('Own'), f = await newFamily(own, await meOf(own));
+  assert.equal((await call(own, 'GET', '/api/admin/stats')).status, 404);
+  const nappy = await sealed(f, uuid(), f.baby, { type: 'nappy', started_at: new Date().toISOString(), wet: 1, dirty: 0 });
+  assert.equal((await call(own, 'POST', '/api/records', { family: f.id, records: [nappy] })).status, 200);
+
+  const boss = await signIn('Boss');
+  const out = await call(boss, 'GET', '/api/admin/stats');
+  assert.equal(out.status, 200);
+  const s = out.body;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne' }).format(new Date());
+  assert.deepEqual([s.days.length, s.days.at(-1), s.active_daily.length, s.entries_by_hour.length], [30, today, 30, 24]);
+  assert.equal(s.totals.accounts, sql('SELECT COUNT(*) AS n FROM users')[0].n);
+  assert.equal(s.totals.entries, sql('SELECT COUNT(*) AS n FROM records WHERE deleted_at IS NULL AND baby_id IS NOT NULL')[0].n);
+  assert.ok(s.active_daily.at(-1) >= 1 && s.active_weekly.at(-1) >= s.active_daily.at(-1));
+  assert.ok(s.entries.at(-1) >= 2 && s.signups.at(-1) >= 1 && s.families.at(-1) >= 1);
+  assert.equal(s.entries_by_hour.reduce((a, b) => a + b, 0), s.entries.reduce((a, b) => a + b, 0));
+  assert.ok(!JSON.stringify(s).includes(f.id), 'no family ids leave the server');
+  assert.equal((await call(boss, 'GET', '/api/admin/stats?days=90')).body.days.length, 90);
 });
 
 test('deleting an account erases a family nobody is left in, and hands a shared one on', async () => {
