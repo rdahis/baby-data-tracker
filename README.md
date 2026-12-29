@@ -21,6 +21,9 @@ new person, who goes through onboarding.
 Both commands turn on test sign-in (`AUTH_MODE=local`), which works only at `localhost`. Phones on the Wi-Fi cannot use
 a copy on this computer: encryption in the browser needs https or localhost.
 
+Every pull request runs `.github/workflows/ci.yml`: `npm test`, a Worker build without deploying, and two guards
+(no edits to migrations already on main, no data files in git). It takes about a minute and needs no secrets.
+
 ## How it works
 
 - **Sign-in:** Google, handled by the Worker itself (OAuth with PKCE; the ID token is checked with `jose`). A sign-in lasts
