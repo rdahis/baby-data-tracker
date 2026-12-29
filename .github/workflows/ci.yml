@@ -1,0 +1,59 @@
+# Checks every pull request and every push to main. About a minute; needs no secrets and touches nothing online.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to the same branch cancels the run still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the migration check compares with the base branch
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # CLAUDE.md: never edit a migration that has already run. Adding new ones is fine.
+      - name: Migrations already on main are unchanged
+        if: github.event_name == 'pull_request'
+        run: |
+          changed=$(git diff --name-only --diff-filter=DMR "origin/${{ github.base_ref }}...HEAD" -- migrations/)
+          if [ -n "$changed" ]; then
+            echo "::error::Existing migrations were edited, renamed or deleted. Add a new file instead:"
+            echo "$changed"
+            exit 1
+          fi
+
+      # CLAUDE.md: never commit entries, exports or backups. .gitignore stops these, but not `git add -f`.
+      - name: No data files committed
+        run: |
+          found=$(git ls-files | grep -E '\.(csv|sqlite[0-9]*|db)$|(^|/)backup[^/]*\.sql$|(^|/)\.dev\.vars|(^|/)\.env|(^|/)\.wrangler/' || true)
+          if [ -n "$found" ]; then
+            echo "::error::These files must not be in the repository:"
+            echo "$found"
+            exit 1
+          fi
+
+      # Logic, plan and wiring tests, plus the API tests against wrangler on a throwaway database.
+      - run: npm test
+
+      # Bundles the Worker and reads wrangler.jsonc exactly as a deploy would, without deploying.
+      - name: Worker builds
+        run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/dry-run"
