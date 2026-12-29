@@ -333,7 +333,7 @@ function act(action) {
 
 // The optional baby fields, on the sign-up form and in Settings.
 const babyExtras = (b) => input('Due date', 'due_date', 'date', b?.due_date ?? '')
-  + pick('Gender', 'sex', b?.sex ?? '', [['female', 'Girl'], ['male', 'Boy'], ['', 'Not set']]);
+  + pick('Sex', 'sex', b?.sex ?? '', [['female', 'Girl'], ['male', 'Boy'], ['', 'Not set']]);
 const babyFields = (form) => ({ name: form.elements.name.value, birth_date: form.elements.birth_date.value, due_date: form.elements.due_date.value, sex: form.elements.sex.value });
 const input = (label, name, type, value, more = '') => `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${more}></label>`;
 const number = (label, name, value, step) => `<label>${label}<span class="step"><button type="button" data-step="${-step}" aria-label="${label}: ${step} less">−</button>
@@ -580,7 +580,7 @@ function drawTrends() {
       const day = dayKey(ms(w.started_at));
       return { time: ms(w.started_at), value: w.weight_g / 1000, label: `${shortDay(day)}, ${ageOld(day)}` };
     }) });
-    if (!sex) return plain + `<p class="today">Add ${esc(possessive(babyName()))} gender in Settings to compare with the WHO growth curves.</p>`;
+    if (!sex) return plain + `<p class="today">Add ${esc(possessive(babyName()))} sex in Settings to compare with the WHO growth curves.</p>`;
     if (!onChart.length) return plain + `<p class="today">The WHO growth curves start at the due date${G.preterm ? `, ${shortDay(G.dueDay)}` : ''}, and go to 2 years${G.preterm ? ' corrected' : ''}.</p>`;
     const last = Math.max(...onChart.map(whoDays));
     const upTo = Math.min(MAX_DAYS, Math.max(56, Math.ceil(last * 1.25)));
