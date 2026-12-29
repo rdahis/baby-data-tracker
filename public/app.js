@@ -8,7 +8,6 @@ import * as store from './store.js';
 import * as cr from './crypto.js';
 import qrcode from './vendor/qrcode.js';
 
-const VERSION = '2.0';
 const CODE_URL = 'https://github.com/rdahis/baby-data-tracker';
 const FEEDBACK = `<p class="today">Found a bug or have a suggestion? Email <a href="mailto:hello@baby-data-tracker.com">hello@baby-data-tracker.com</a> or <a href="${CODE_URL}/issues" target="_blank" rel="noopener">open an issue on GitHub</a>.</p>`;
 const TAGLINE = '<p class="tagline">Made with love by sleep deprived parents 🫶</p>';
@@ -700,7 +699,7 @@ function drawSettings() {
       <button class="link danger" data-delete-account>Delete my account</button>
     </div></section>`;
 
-  html += `<footer class="about"><p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/sources">Sources</a> · <a href="${CODE_URL}" target="_blank" rel="noopener">Code on GitHub</a> · Version ${VERSION}</p>${FEEDBACK}${TAGLINE}</footer>`;
+  html += `<footer class="about"><p><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/sources">Sources</a> · <a href="${CODE_URL}" target="_blank" rel="noopener">Code on GitHub</a></p>${FEEDBACK}${TAGLINE}</footer>`;
   main.innerHTML = html;
 }
 
