@@ -8,6 +8,7 @@ import { addDays, dayKey, dayStart, fromLocal, setTimeZone, toLocal } from '../p
 import { byDay, median } from '../public/summary.js';
 import { feedGaps, feedToJoin, groupFeeds } from '../public/feeds.js';
 import { gainPerDay, goalsFor, last24 } from '../public/goals.js';
+import { centileText, weightAt, zScore } from '../public/growth.js';
 import * as cr from '../public/crypto.js';
 import { Problem, clean, cleanBaby, entriesCsv, feedsCsv, fromOldExport, startFeed, stopFeed, switchSide, timerKind } from '../public/rules.js';
 
@@ -227,7 +228,52 @@ test('bad entries are refused with a message', () => {
   assert.equal('feed_id' in clean('feeds', { started_at: ago(1), kind: 'bottle', volume_ml: 60, milk: 'formula' }), false); // an edit keeps its feed
   assert.throws(() => cleanBaby({ name: ' ', birth_date: '2026-11-16' }), /name/);
   assert.throws(() => cleanBaby({ name: 'Bubba', birth_date: '2099-01-01' }), /future/);
-  assert.deepEqual(cleanBaby({ name: ' Bubba ', birth_date: '2026-11-16' }), { name: 'Bubba', birth_date: '2026-11-16' });
+  assert.deepEqual(cleanBaby({ name: ' Bubba ', birth_date: '2026-11-16' }), { name: 'Bubba', birth_date: '2026-11-16', due_date: null, sex: null });
+  assert.deepEqual(cleanBaby({ name: 'Bubba', birth_date: '2026-11-16', due_date: '2026-12-28', sex: 'male' }), { name: 'Bubba', birth_date: '2026-11-16', due_date: '2026-12-28', sex: 'male' });
+  assert.equal(cleanBaby({ name: 'Bubba', birth_date: '2026-11-16', sex: 'other' }).sex, null);
+  assert.throws(() => cleanBaby({ name: 'Bubba', birth_date: '2026-11-16', due_date: '2027-11-16' }), /18 weeks/);
+  assert.throws(() => cleanBaby({ name: 'Bubba', birth_date: '2026-11-16', due_date: '2026-10-16' }), /3 weeks before/);
+});
+
+test('corrected age for a baby born at 34 weeks, and none for one born 3 weeks early', () => {
+  const pre = goalsFor('2026-11-16', '2026-12-28'); // 6 weeks early
+  assert.equal(pre.preterm, true);
+  assert.equal(pre.gestationAtBirth, '34+0 weeks');
+  assert.equal(pre.correctedText('2026-11-26'), '35+3 weeks'); // before the due date: weeks of pregnancy
+  assert.equal(pre.correctedText('2027-01-25'), '4 weeks');
+  assert.equal(pre.ageText('2027-01-25'), '10 weeks');
+  assert.equal(pre.devDays('2027-01-25'), 28);
+  // The day plan and month steps follow the corrected age; the start on day 5 follows the birth date.
+  assert.equal(pre.mlPerKg('2026-11-21'), 150);
+  assert.equal(pre.mlPerKg('2027-03-27'), 150); // 4 months from birth, 3 months less a day corrected
+  assert.equal(pre.mlPerKg('2027-03-28'), 120);
+  assert.equal(pre.wetMinimum('2026-11-18'), 2);
+  assert.equal(pre.usualMl('2027-01-24'), null);
+  assert.equal(pre.usualMl('2027-01-25'), 750);
+  // Correcting stops at 2 years corrected (730 days; 2028 is a leap year).
+  assert.equal(pre.correcting('2028-12-26'), true);
+  assert.equal(pre.correcting('2028-12-27'), false);
+  assert.equal(pre.correctedText('2028-12-27'), null);
+  const nearTerm = goalsFor('2026-11-16', '2026-12-07'); // 3 weeks early: 37+0, born at term
+  assert.equal(nearTerm.preterm, false);
+  assert.equal(nearTerm.correctedText('2027-01-25'), null);
+  assert.equal(nearTerm.devDays('2027-01-25'), nearTerm.ageDays('2027-01-25'));
+});
+
+test('WHO weight for age', () => {
+  // The WHO's own table: medians at birth, and 3 SD at birth for girls.
+  assert.equal(weightAt('male', 0, 0), 3.3464);
+  assert.equal(weightAt('female', 0, 0), 3.2322);
+  assert.equal(Math.abs(zScore('female', 0, 3.2322)) < 1e-9, true);
+  assert.equal(centileText(zScore('male', 0, 3.3464)), '50th centile');
+  assert.equal(centileText(zScore('male', 0, weightAt('male', 0, -1.881))), '3rd centile');
+  assert.equal(centileText(1.036), '85th centile');
+  assert.equal(centileText(-3.5), 'below the 1st centile');
+  // Between rows the values are interpolated, so they rise smoothly.
+  assert.ok(weightAt('male', 10, 0) > weightAt('male', 7, 0) && weightAt('male', 10, 0) < weightAt('male', 14, 0));
+  assert.equal(zScore('male', 731, 12), null);
+  assert.equal(zScore('male', -1, 3), null);
+  assert.equal(zScore(null, 30, 4), null);
 });
 test('feed timer: switch adds the time to the side that was running, stop ends it', () => {
   const t0 = Date.parse('2026-12-27T01:00:00Z');

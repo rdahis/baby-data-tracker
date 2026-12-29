@@ -1,10 +1,11 @@
 import { addDays, clock, dayKey, dayStart, deviceTimeZone, duration, fromLocal, iso, ms, setTimeZone, toLocal } from './time.js';
-import { attachTips, columns, dots, esc, shortDay, dayRows, table, trail } from './charts.js';
+import { attachTips, columns, dots, esc, growthChart, shortDay, dayRows, table, trail } from './charts.js';
 import { byDay, mean, median } from './summary.js';
 import { GAP, feedGaps, feedToJoin, groupFeeds } from './feeds.js';
 import { gainPerDay, gainText, goalsFor, kg, last24 } from './goals.js';
 import { FAMILY_WIDE, KIND_OF, TYPES, clean, cleanBaby, cleanName, entriesCsv, feedsCsv, fromOldExport, startFeed, stopFeed, stopSleep, switchSide, timerKind } from './rules.js';
 import { NEWBORN_HOURS, plan } from './plan.js';
+import { CENTILES, MAX_DAYS, SEXES, centileText, weightAt, zScore } from './growth.js';
 import * as store from './store.js';
 import * as cr from './crypto.js';
 import qrcode from './vendor/qrcode.js';
@@ -36,6 +37,10 @@ const familyRecord = () => all('family')[0] ?? null;
 const babies = () => fam.babies.map((id) => all('baby').find((b) => b.baby_id === id) ?? { baby_id: id, name: 'Baby', birth_date: dayKey(Date.now()) });
 const baby = () => babies().find((b) => b.baby_id === babyId) ?? babies()[0];
 const babyName = () => baby()?.name ?? 'Baby';
+// '10 weeks' or, for a preterm baby, '10 weeks (4 weeks corrected)'; ageOld puts 'old' after the age from birth.
+const corrected = (day) => { const c = G.correctedText(day); return c ? ` (${c} corrected)` : ''; };
+const ageLabel = (day) => G.ageText(day) + corrected(day);
+const ageOld = (day) => `${G.ageText(day)} old${corrected(day)}`;
 const possessive = (name) => `${name}'${name.endsWith('s') ? '' : 's'}`;
 // Names come from each person's own sealed record. Until someone has written one, their email stands in.
 function names() {
@@ -50,7 +55,7 @@ const mayManage = () => ['owner', 'parent'].includes(myRole());
 function buildData() {
   const b = baby();
   babyId = b.baby_id;
-  G = goalsFor(b.birth_date);
+  G = goalsFor(b.birth_date, b.due_date);
   setTimeZone(familyRecord()?.timezone ?? deviceTimeZone());
   data = { latest: {} };
   for (const [kind, type] of Object.entries(TYPES)) {
@@ -256,7 +261,7 @@ function drawLog() {
   const todayKey = dayKey(now()), recent = last24(data, now()), fluid = fluidNote(recent, todayKey);
   const day = byDay(data, [todayKey], now())[0];
   const today = [`${day.feeds} ${day.feeds === 1 ? 'feed' : 'feeds'}`, `${duration(day.sleepMs)} sleep`, `${day.nappies} ${day.nappies === 1 ? 'nappy' : 'nappies'}`, `${day.pumpMl} ml pumped`];
-  const age = G.ageDays(todayKey) < 0 ? `${name} is due on ${shortDay(G.birthDay)}` : `${name} is ${G.ageText(todayKey)} old`;
+  const age = G.ageDays(todayKey) < 0 ? `${name} is due on ${shortDay(G.birthDay)}` : `${name} is ${ageOld(todayKey)}`;
   // No plan before the birth date.
   let html = `${babyChips()}<p class="today">${age}<br>Today: ${today.join(' · ')}</p>` + (G.ageDays(todayKey) < 0 ? '' : planCard());
 
@@ -326,6 +331,10 @@ function act(action) {
 
 // ---- Add / edit form ----
 
+// The optional baby fields, on the sign-up form and in Settings.
+const babyExtras = (b) => input('Due date (only if born early)', 'due_date', 'date', b?.due_date ?? '')
+  + pick('Sex (for the WHO growth charts)', 'sex', b?.sex ?? '', [['female', 'Girl'], ['male', 'Boy'], ['', 'Not set']]);
+const babyFields = (form) => ({ name: form.elements.name.value, birth_date: form.elements.birth_date.value, due_date: form.elements.due_date.value, sex: form.elements.sex.value });
 const input = (label, name, type, value, more = '') => `<label>${label}<input name="${name}" type="${type}" value="${esc(value)}" ${more}></label>`;
 const number = (label, name, value, step) => `<label>${label}<span class="step"><button type="button" data-step="${-step}" aria-label="${label}: ${step} less">−</button>
   <input name="${name}" type="number" inputmode="numeric" min="0" value="${esc(value)}"><button type="button" data-step="${step}" aria-label="${label}: ${step} more">+</button></span></label>`;
@@ -538,7 +547,7 @@ function drawTrends() {
 
   const target = G.fluidTarget(today, data.weights), targets = days.map((d) => G.fluidTarget(d, data.weights)?.ml ?? null);
   const targetNote = !G.mlPerKg(today) ? '' : !target ? `Add ${esc(possessive(babyName()))} weight on the Log screen to see a fluid target.` :
-    `Target today: ${target.perKg} ml × ${kg(target.grams)}${target.usesBirth ? ` (birth weight, until ${name} is back above it)` : ''} = ${target.ml} ml. Breastfeeds are not in the ml, so on days with breastfeeds ${name} drank more than the bars show. <a href="/sources">Where these numbers come from</a>`;
+    `Target today: ${target.perKg} ml × ${kg(target.grams)}${target.usesBirth ? ` (birth weight, until ${name} is back above it)` : ''} = ${target.ml} ml. Breastfeeds are not in the ml, so on days with breastfeeds ${name} drank more than the bars show.${G.preterm ? ` This guide was written for babies born at term. ${name} was born early, so follow your hospital's or nurse's plan where it differs.` : ''} <a href="/sources">Where these numbers come from</a>`;
   // Feeds count on the day they started, so one that began before the period is left out.
   const feeds = groupFeeds(data.feeds, now()).filter((f) => dayKey(f.start) >= days[0]), fed = (r) => r.feeds > 0, gap = median(feedGaps(feeds));
   html += section('feeds', 'Feeds', !feeds.length ? nothing('No feeds logged in this period.') :
@@ -561,15 +570,35 @@ function drawTrends() {
 
   const weights = [...data.weights].sort((a, b) => ms(a.started_at) - ms(b.started_at)), newestWeight = weights.at(-1), born = G.birthWeight(weights);
   const gain = newestWeight ? gainPerDay(newestWeight, weights) : null;
+  // WHO curves need the sex, and start at term: the due date for preterm babies.
+  const sex = SEXES[baby().sex] ? baby().sex : null;
+  const whoDays = (w) => G.devDays(dayKey(ms(w.started_at)));
+  const whoZ = (w) => (sex ? zScore(sex, whoDays(w), w.weight_g / 1000) : null);
+  const weightChart = (list) => {
+    const onChart = list.filter((w) => whoZ(w) !== null);
+    const plain = trail({ title: 'All weighings (kg)', color: 'var(--weights)', unit: ' kg', points: list.map((w) => {
+      const day = dayKey(ms(w.started_at));
+      return { time: ms(w.started_at), value: w.weight_g / 1000, label: `${shortDay(day)}, ${ageOld(day)}` };
+    }) });
+    if (!sex) return plain + `<p class="today">Add ${esc(possessive(babyName()))} sex in Settings to compare with the WHO growth curves.</p>`;
+    if (!onChart.length) return plain + `<p class="today">The WHO growth curves start at the due date${G.preterm ? `, ${shortDay(G.dueDay)}` : ''}, and go to 2 years${G.preterm ? ' corrected' : ''}.</p>`;
+    const last = Math.max(...onChart.map(whoDays));
+    const upTo = Math.min(MAX_DAYS, Math.max(56, Math.ceil(last * 1.25)));
+    return growthChart({
+      title: `Weight for ${G.correcting(today) ? 'corrected ' : ''}age (kg), WHO curves for ${SEXES[sex].toLowerCase()}s`, color: 'var(--weights)', upTo,
+      curves: CENTILES.map(([c, z]) => ({ name: `${c}${c === 3 ? 'rd' : 'th'}`, bold: c === 50, points: Array.from({ length: 41 }, (_, i) => [upTo * i / 40, weightAt(sex, upTo * i / 40, z)]) })),
+      points: onChart.map((w) => {
+        const day = dayKey(ms(w.started_at));
+        return { days: whoDays(w), value: w.weight_g / 1000, label: `${shortDay(day)}, ${ageOld(day)}\n${kg(w.weight_g)}, ${centileText(whoZ(w))}` };
+      }),
+    }) + `<p class="today">The lines show the weights of 3, 15, 50, 85 and 97 in 100 healthy breastfed babies at each age.${G.preterm ? ` Age is counted from the due date, as for any baby born early.${onChart.length < list.length ? ' Weighings before the due date are not on the chart.' : ''}` : ''} A single weighing matters less than the direction over several. <a href="/sources">Sources</a></p>`;
+  };
   html += section('weights', 'Weight', !weights.length ? nothing('No weighings yet.') :
     `<div class="tiles">${tile('latest', kg(newestWeight.weight_g))}${tile('since the weighing before', gain === null ? null : gainText(gain))}${born && born !== newestWeight ? tile('since birth', `${newestWeight.weight_g < born.weight_g ? '−' : '+'}${Math.abs(newestWeight.weight_g - born.weight_g)} g`) : ''}</div>`
-    + trail({ title: 'All weighings (kg)', color: 'var(--weights)', unit: ' kg', points: weights.map((w) => {
-      const day = dayKey(ms(w.started_at));
-      return { time: ms(w.started_at), value: w.weight_g / 1000, label: `${shortDay(day)}, ${G.ageText(day)} old` };
-    }) })
-    + table(['Day', 'Age', 'Weight', 'Change'], [...weights].reverse().map((w) => {
-      const day = dayKey(ms(w.started_at)), change = gainPerDay(w, weights);
-      return [shortDay(day), G.ageText(day), kg(w.weight_g), change === null ? '–' : gainText(change)];
+    + weightChart(weights)
+    + table(['Day', 'Age', 'Weight', 'Change', ...(sex ? ['WHO'] : [])], [...weights].reverse().map((w) => {
+      const day = dayKey(ms(w.started_at)), change = gainPerDay(w, weights), z = whoZ(w);
+      return [shortDay(day), ageLabel(day), kg(w.weight_g), change === null ? '–' : gainText(change), ...(sex ? [z === null ? '–' : centileText(z).replace(' centile', '')] : [])];
     })));
 
   html += `<section class="card"><h2>Download all data</h2>${downloadButtons()}</section>`;
@@ -598,7 +627,7 @@ function downloadJson() {
   const records = [...fam.records.values()].filter((r) => !r.deleted_at && KIND_OF[r.type]).map((r) => ({ id: r.id, type: r.type, baby_id: r.baby_id, ...store.fieldsOf(r) }));
   const out = {
     format: 'baby-data-tracker', version: 1, exported_at: iso(now()), timezone: familyRecord()?.timezone,
-    babies: babies().map((b) => ({ id: b.baby_id, name: b.name, birth_date: b.birth_date })),
+    babies: babies().map((b) => ({ id: b.baby_id, name: b.name, birth_date: b.birth_date, due_date: b.due_date ?? null, sex: b.sex ?? null })),
     people: Object.entries(names()).map(([user_id, name]) => ({ user_id, name })), records,
   };
   download(`baby-data-tracker-${dayKey(now())}.json`, JSON.stringify(out, null, 1), 'application/json');
@@ -718,7 +747,7 @@ function drawSettings() {
     html += `${sectionStart('Family')}<label>Show the family<select data-family>${me.families.map((f, i) => `<option value="${esc(f.id)}" ${f.id === fam.id ? 'selected' : ''}>Family ${i + 1}${f.id === fam.id ? ` (${esc(babies().map((b) => b.name).join(', '))})` : ''}</option>`).join('')}</select></label></section>`;
   }
   html += `${sectionStart(babies().length > 1 ? 'Babies' : 'Baby')}<div class="list">${babies().map((b) =>
-    `<button class="item" data-edit-baby="${esc(b.baby_id)}"><span class="what">${esc(b.name)}<small>Born ${esc(shortDay(b.birth_date))}/${esc(b.birth_date.slice(0, 4))}</small></span><span class="by">Edit</span></button>`).join('')}</div>
+    `<button class="item" data-edit-baby="${esc(b.baby_id)}"><span class="what">${esc(b.name)}<small>Born ${esc(shortDay(b.birth_date))}/${esc(b.birth_date.slice(0, 4))}${goalsFor(b.birth_date, b.due_date).gestationAtBirth ? ` at ${goalsFor(b.birth_date, b.due_date).gestationAtBirth}` : ''}${SEXES[b.sex] ? ` · ${SEXES[b.sex]}` : ''}</small></span><span class="by">Edit</span></button>`).join('')}</div>
     ${mayManage() ? '<button class="link" data-add-baby>Add a baby</button>' : ''}</section>`;
 
   html += `${sectionStart('People')}<div class="list">${fam.members.map((m) => `<div class="item"><span class="what">${esc(who[m.user_id])}${m.user_id === me.user.id ? ' (you)' : ''}<small>${esc(m.email)} · ${esc(m.role)}</small></span>
@@ -753,6 +782,7 @@ function editBaby(b) {
   sheet.innerHTML = `<form novalidate><h2>${isNew ? 'Add a baby' : `Edit ${esc(b.name)}`}</h2>
     ${input('Name', 'name', 'text', b?.name ?? '', 'autocomplete="off" maxlength="40" required')}
     ${input('Birth date', 'birth_date', 'date', b?.birth_date ?? '', 'required')}
+    ${babyExtras(b)}
     <p class="error" role="alert" hidden></p>
     <div class="row" style="--c:var(--ink-2)"><button type="button" class="big" data-close>Cancel</button><button class="big solid">Save</button></div>
     ${!isNew && mayManage() && babies().length > 1 ? `<button type="button" class="delete">Delete ${esc(b.name)} and all ${esc(possessive(b.name))} entries</button>` : ''}</form>`;
@@ -768,7 +798,7 @@ function editBaby(b) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     try {
-      const fields = cleanBaby({ name: form.elements.name.value, birth_date: form.elements.birth_date.value });
+      const fields = cleanBaby(babyFields(form));
       if (isNew) {
         const id = crypto.randomUUID();
         await put('baby', null, fields, { baby: id, newBaby: true });
@@ -913,12 +943,13 @@ function onboarding() {
   const theBaby = () => {
     step(2, 5, 'Your baby', input("Baby's name", 'name', 'text', answers.baby?.name ?? '', 'autocomplete="off" maxlength="40"')
       + input('Birth date', 'birth_date', 'date', answers.baby?.birth_date ?? '')
+      + babyExtras(answers.baby)
       + input('Birth weight in kg (optional)', 'kg', 'number', answers.kg ?? '', 'inputmode="decimal" step="0.001" min="0" placeholder="for example 3.52"')
       + '<p class="today">You can add a twin or sibling later, in Settings.</p>');
     main.onsubmit = (e) => {
       e.preventDefault();
       try {
-        answers.baby = cleanBaby({ name: e.target.elements.name.value, birth_date: e.target.elements.birth_date.value });
+        answers.baby = cleanBaby(babyFields(e.target));
         answers.kg = e.target.elements.kg.value;
         if (answers.kg) clean('weights', { started_at: iso(Date.now()), kg: answers.kg });
         zone();

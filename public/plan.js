@@ -54,9 +54,10 @@ export function habits(data, now) {
 }
 
 // Everything the Log screen and the day view need. items: [{kind: 'wake' | 'sleep' | 'feed' | 'bedtime', at, due, end?, late}]. at is never before now; due is when it fell due.
-// data: the baby's entries (data.feeds holds breastfeeds and bottles); G: goalsFor(birth date) from goals.js.
+// data: the baby's entries (data.feeds holds breastfeeds and bottles); G: goalsFor(birth date, due date) from goals.js.
+// The guide follows the corrected age for preterm babies.
 export function plan(data, now, G) {
-  const today = dayKey(now), age = guide(G.ageDays(today)), h = habits(data, now), newborn = !age.bed;
+  const today = dayKey(now), age = guide(G.devDays(today)), h = habits(data, now), newborn = !age.bed;
   const [shortest, usualWindow, longest] = age.window.map((m) => m * MIN);
 
   // A window under 10 minutes is a sleep logged in two parts; one over twice the longest is a sleep nobody logged.

@@ -92,7 +92,16 @@ export function cleanBaby(b, now = Date.now()) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birth_date) || Number.isNaN(Date.parse(birth_date))) throw new Problem('Enter the birth date.');
   if (Date.parse(birth_date) > now + 86400000) throw new Problem('The birth date is in the future.');
   if (Date.parse(birth_date) < now - 3 * 365 * 86400000) throw new Problem('This app is for babies under 3. Check the year.');
-  return { name, birth_date };
+  // Optional. The due date is kept for babies born up to 18 weeks early (22 weeks) or 3 weeks late.
+  const due_date = String(b.due_date ?? '') || null;
+  if (due_date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(due_date) || Number.isNaN(Date.parse(due_date))) throw new Problem('Enter the due date, or leave it empty.');
+    const early = (Date.parse(due_date) - Date.parse(birth_date)) / 86400000;
+    if (early > 18 * 7) throw new Problem('The due date is more than 18 weeks after the birth date. Check the year.');
+    if (early < -21) throw new Problem('The due date is more than 3 weeks before the birth date. Check the dates.');
+  }
+  const sex = ['female', 'male'].includes(b.sex) ? b.sex : null;
+  return { name, birth_date, due_date, sex };
 }
 export function cleanName(text) {
   const name = String(text ?? '').trim().slice(0, 40);
