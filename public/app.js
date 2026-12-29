@@ -1,9 +1,10 @@
 import { addDays, clock, dayKey, dayStart, deviceTimeZone, duration, fromLocal, iso, ms, setTimeZone, toLocal } from './time.js';
-import { attachTips, columns, dots, esc, shortDay, sleepRows, table, trail } from './charts.js';
+import { attachTips, columns, dots, esc, shortDay, dayRows, table, trail } from './charts.js';
 import { byDay, mean, median } from './summary.js';
 import { GAP, feedGaps, feedToJoin, groupFeeds } from './feeds.js';
 import { gainPerDay, gainText, goalsFor, kg, last24 } from './goals.js';
 import { FAMILY_WIDE, KIND_OF, TYPES, clean, cleanBaby, cleanName, entriesCsv, feedsCsv, fromOldExport, startFeed, stopFeed, stopSleep, switchSide, timerKind } from './rules.js';
+import { NEWBORN_HOURS, plan } from './plan.js';
 import * as store from './store.js';
 import * as cr from './crypto.js';
 import qrcode from './vendor/qrcode.js';
@@ -192,6 +193,33 @@ function tick() {
 const babyChips = () => (babies().length < 2 ? '' : `<div class="chips babies">${babies().map((b) =>
   `<button data-baby="${esc(b.baby_id)}" aria-pressed="${b.baby_id === babyId}">${esc(b.name)}</button>`).join('')}</div>`);
 
+// ---- The plan: what is probably next, and the rest of the day ----
+
+const PLAN_LABEL = { wake: 'Wakes up', sleep: 'Sleep', feed: 'Feed', bedtime: 'Bedtime' };
+function planCard() {
+  const p = plan(data, now(), G);
+  const line = (text, small = '') => `<p class="state">${text}${small ? `<small>${small}</small>` : ''}</p>`;
+  let html = '';
+  if (p.night) {
+    html = line('Night time', `The plan starts again in the morning. Bedtime was around ${clock(p.bed)}.`);
+  } else {
+    const wake = p.items.find((x) => x.kind === 'wake'), next = p.nextSleep, feed = p.nextFeed;
+    const awake = `usual awake time ${duration(p.window)}${p.ownWindows ? '' : ' for this age'}`;
+    if (wake) html += line(wake.late ? 'May wake any time now' : `Likely to wake around <b>${clock(wake.at)}</b>`, next ? `then ${PLAN_LABEL[next.kind].toLowerCase()} around ${clock(next.at)}` : '');
+    else if (!next) html += line('Log a sleep to see when the next one is due');
+    else if (next.late) html += line(next.kind === 'bedtime' ? 'Bedtime now' : 'Ready for sleep now', `awake longer than the usual ${duration(p.window)}`);
+    else html += line(`${next.kind === 'bedtime' ? 'Bedtime' : 'Next sleep'} around <b>${clock(next.at)}</b>`, awake);
+    if (!feed) html += line(p.gap === null ? 'Log a few more feeds to see when the next one is due' : 'No feed due in this plan');
+    else html += line(feed.late ? `Feed due since <b>${clock(feed.due)}</b>` : `Next feed around <b>${clock(feed.at)}</b>`, `usual gap ${duration(p.gap)}`);
+    const rows = p.items.map((x) => `<li style="--c:var(--${x.kind === 'feed' ? 'feeds' : 'sleeps'})"><time>${x.late ? 'Now' : clock(x.at)}</time><span class="dot"></span>${PLAN_LABEL[x.kind]}${x.kind === 'sleep' ? `, about ${duration(x.end - x.at)}` : ''}</li>`);
+    if (rows.length) {
+      html += `<details><summary>${p.newborn ? `Rough plan for the next ${NEWBORN_HOURS} hours` : `Plan until bedtime, around ${clock(p.bed)}`}</summary><ol>${rows.join('')}</ol>
+        <p class="goal-note">${p.newborn ? 'Newborns keep no schedule: feed whenever the baby is hungry. ' : ''}Times come from the last 3 days and the baby's age, and move as you log. <a href="/sources">Sources</a></p></details>`;
+    }
+  }
+  return `<section class="card plan"><div class="top"><h2>Next up</h2></div>${html}</section>`;
+}
+
 // ---- Screen 1: Log ----
 
 function card(kind, state, buttons, link = '', note = '') {
@@ -229,7 +257,8 @@ function drawLog() {
   const day = byDay(data, [todayKey], now())[0];
   const today = [`${day.feeds} ${day.feeds === 1 ? 'feed' : 'feeds'}`, `${duration(day.sleepMs)} sleep`, `${day.nappies} ${day.nappies === 1 ? 'nappy' : 'nappies'}`, `${day.pumpMl} ml pumped`];
   const age = G.ageDays(todayKey) < 0 ? `${name} is due on ${shortDay(G.birthDay)}` : `${name} is ${G.ageText(todayKey)} old`;
-  let html = `${babyChips()}<p class="today">${age}<br>Today: ${today.join(' · ')}</p>`;
+  // No plan before the birth date.
+  let html = `${babyChips()}<p class="today">${age}<br>Today: ${today.join(' · ')}</p>` + (G.ageDays(todayKey) < 0 ? '' : planCard());
 
   const feeds = allFeeds(), last = feeds.at(-1);
   if (feed) {
@@ -472,6 +501,23 @@ function drawTrends() {
 
   let html = `${babyChips()}<div class="chips">${[7, 14, 30].map((n) => `<button data-range="${n}" aria-pressed="${range === n}">${n} days</button>`).join('')}</div>`;
 
+  // Day view: what happened each day, and today's plan in dashed outlines.
+  const p = G.ageDays(today) < 0 ? { items: [] } : plan(data, now(), G), tomorrow = dayStart(addDays(today, 1));
+  const planned = p.items.flatMap((x) => {
+    if (x.kind === 'wake') return [{ start: now(), end: x.at, tip: `Likely to wake around ${clock(x.at)}` }];
+    if (x.kind === 'sleep') return [{ start: x.at, end: x.end, tip: `Planned sleep\n${clock(x.at)} to ${clock(x.end)}` }];
+    if (x.kind === 'bedtime') return [{ start: x.at, end: tomorrow, tip: `Bedtime around ${clock(x.at)}` }];
+    return [];
+  });
+  html += `<section class="card"><h2>Day view</h2>${dayRows({
+    title: 'Each day, midnight to midnight', days, now: now(),
+    sleeps: data.sleeps.map((s) => ({ start: ms(s.started_at), end: s.ended_at ? ms(s.ended_at) : null })),
+    feeds: groupFeeds(data.feeds, now()).map((f) => ({ time: f.start, tip: `${clock(f.start)} ${feedText(f)}` })),
+    nappies: data.nappies.map((n) => ({ time: ms(n.started_at), tip: `${clock(ms(n.started_at))} ${nappy(n)}` })),
+    planned, plannedFeeds: p.items.filter((x) => x.kind === 'feed').map((x) => ({ time: x.at, tip: `Feed around ${clock(x.at)}` })),
+    legendItems: [['l-sleep', 'Asleep'], ['l-feed', 'Feed'], ['l-nappy', 'Nappy'], ['l-planned', 'Planned sleep']],
+  })}</section>`;
+
   const pumps = inRange(data.pumps), pumped = (r) => r.pumps > 0;
   const pumpAverage = average(pumped, (r) => r.pumpMl);
   html += section('pumps', 'Pumping', !pumps.length ? nothing('No pumping logged in this period.') :
@@ -488,7 +534,6 @@ function drawTrends() {
   const sleepAverage = average(slept, (r) => r.sleepMs);
   html += section('sleeps', 'Sleep', !rows.some(slept) ? nothing('No sleep logged in this period.') :
     `<div class="tiles">${tile('average per full day', sleepAverage === null ? null : duration(sleepAverage))}${tile('longest stretch', longest === null ? null : duration(longest))}</div>`
-    + sleepRows({ title: `When ${babyName()} was asleep`, days, now: now(), color: 'var(--violet)', sleeps: data.sleeps.map((s) => ({ start: ms(s.started_at), end: s.ended_at ? ms(s.ended_at) : null })) })
     + table(['Day', 'Total sleep'], newest.map((r) => [shortDay(r.day), duration(r.sleepMs)])));
 
   const target = G.fluidTarget(today, data.weights), targets = days.map((d) => G.fluidTarget(d, data.weights)?.ml ?? null);

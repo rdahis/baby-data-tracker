@@ -99,27 +99,43 @@ export function trail({ title, points, color, unit }) {
   return `<div class="chart"><h3>${esc(title)}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}. Values are in the table below.">${s}</svg></div>`;
 }
 
-// One row per day, midnight to midnight, a bar wherever the baby was asleep.
-export function sleepRows({ title, days, sleeps, now, color }) {
+// One row per day, midnight to midnight: a bar wherever he was asleep, a tick at each feed, a dot at each nappy. Feeds are
+// passed in by the caller, so a feed of several breastfeeds and bottles can be one tick.
+// planned: [{start, end, tip}] drawn as dashed outlines; plannedFeeds: [{time, tip}] as faint ticks.
+export function dayRows({ title, days, sleeps, now, feeds = [], nappies = [], planned = [], plannedFeeds = [], legendItems = [] }) {
   const row = days.length > 14 ? 13 : 20, axis = 18, H = days.length * row + axis;
   const x = (f) => LEFT + f * (W - LEFT - RIGHT);
-  let s = '';
+  let s = '', hits = '';
   for (const h of [0, 6, 12, 18, 24]) {
     s += `<line class="grid" x1="${x(h / 24)}" x2="${x(h / 24)}" y1="${axis - 3}" y2="${H}"/><text x="${x(h / 24)}" y="10" text-anchor="${h === 24 ? 'end' : 'middle'}">${String(h).padStart(2, '0')}:00</text>`;
   }
   [...days].reverse().forEach((day, i) => {
     const from = dayStart(day), to = dayStart(addDays(day, 1)), top = axis + i * row;
+    const at = (t) => x((t - from) / (to - from)), inside = (t) => t >= from && t < to;
     if (i % (days.length > 14 ? 2 : 1) === 0) s += `<text x="${LEFT - 6}" y="${top + row / 2 + 4}" text-anchor="end">${shortDay(day)}</text>`;
-    for (const z of sleeps) {
-      const a = Math.max(z.start, from), b = Math.min(z.end ?? now, to);
-      if (b <= a) continue;
-      const x1 = x((a - from) / (to - from)), x2 = x((b - from) / (to - from));
-      const tip = `${clock(z.start)} to ${z.end ? clock(z.end) : 'now'}\n${duration((z.end ?? now) - z.start)}`;
-      s += `<rect x="${x1}" y="${top + 2}" width="${Math.max(1.5, x2 - x1)}" height="${row - 4}" rx="2" fill="${color}"/>`;
-      s += `<rect class="hit" x="${x1 - 3}" y="${top}" width="${x2 - x1 + 6}" height="${row}" data-tip="${esc(tip)}"/>`;
+    const span = (start, end, tip, extra) => {
+      const a = Math.max(start, from), b = Math.min(end, to);
+      if (b <= a) return;
+      s += `<rect x="${at(a)}" y="${top + 2}" width="${Math.max(1.5, at(b) - at(a))}" height="${row - 4}" rx="2" ${extra}/>`;
+      hits += `<rect class="hit" x="${at(a) - 3}" y="${top}" width="${at(b) - at(a) + 6}" height="${row}" data-tip="${esc(tip)}"/>`;
+    };
+    for (const z of sleeps) span(z.start, z.end ?? now, `${clock(z.start)} to ${z.end ? clock(z.end) : 'now'}\n${duration((z.end ?? now) - z.start)}`, 'fill="var(--sleeps)"');
+    for (const z of planned) span(z.start, z.end, z.tip, 'class="planned"');
+    const tick = (p, cls) => {
+      if (!inside(p.time)) return;
+      s += `<rect class="${cls}" x="${at(p.time) - 1}" y="${top + 1}" width="2" height="${row - 2}"/>`;
+      hits += `<rect class="hit" x="${at(p.time) - 4}" y="${top}" width="8" height="${row}" data-tip="${esc(p.tip)}"/>`;
+    };
+    for (const p of feeds) tick(p, 'feed');
+    for (const p of plannedFeeds) tick(p, 'feed planned-feed');
+    for (const p of nappies) {
+      if (!inside(p.time)) continue;
+      s += `<circle class="nappy" cx="${at(p.time)}" cy="${top + row - 3}" r="2.5"/>`;
+      hits += `<circle class="hit" cx="${at(p.time)}" cy="${top + row - 3}" r="6" data-tip="${esc(p.tip)}"/>`;
     }
   });
-  return `<div class="chart"><h3>${esc(title)}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}. Daily totals are in the table below.">${s}</svg></div>`;
+  const legendHtml = legendItems.length ? `<div class="legend">${legendItems.map(([cls, name]) => `<span><i class="${cls}"></i>${esc(name)}</span>`).join('')}</div>` : '';
+  return `<div class="chart"><h3>${esc(title)}</h3>${legendHtml}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}. Daily totals are in the tables below.">${s}${hits}</svg></div>`;
 }
 
 export function table(head, rows) {

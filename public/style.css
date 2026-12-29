@@ -178,3 +178,21 @@ select { display: block; width: 100%; margin-top: 4px; min-height: 50px; border:
 .page .note { color: var(--ink-2); font-size: 15px; }
 .page a { color: var(--ink); text-underline-offset: 3px; }
 .page .error { color: var(--bad); }
+
+/* The plan card on the Log screen */
+.plan .state small { display: block; font-size: 14px; }
+.plan ol { list-style: none; margin: 4px 0 0; padding: 0; font-size: 16px; }
+.plan li { display: flex; align-items: center; min-height: 34px; border-bottom: 1px solid var(--line); }
+.plan li:last-child { border-bottom: 0; }
+.plan li time { width: 54px; flex: none; font-variant-numeric: tabular-nums; }
+.plan details .goal-note { margin: 8px 0 0; }
+
+/* Day view */
+.chart rect.planned { fill: none; stroke: var(--sleeps); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.chart rect.feed { fill: var(--feeds); }
+.chart rect.planned-feed { opacity: 0.35; }
+.chart circle.nappy { fill: var(--nappies); }
+.legend i.l-sleep { background: var(--sleeps); }
+.legend i.l-feed { background: var(--feeds); width: 3px; }
+.legend i.l-nappy { background: var(--nappies); border-radius: 50%; width: 7px; height: 7px; }
+.legend i.l-planned { background: none; border: 1.5px dashed var(--sleeps); box-sizing: border-box; }
