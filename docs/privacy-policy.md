@@ -58,7 +58,8 @@ We want you to understand the limits:
   be recovered by anyone, including us. Keep your recovery code somewhere safe.
 - **The code you run.** We write and serve the app's code. If that code were changed to copy keys, encryption would
   not protect you. A malicious change by us, or by someone who broke into our accounts, could do that. To make this
-  checkable, the code is public at https://github.com/rdahis/baby-data-tracker.
+  checkable, the code is public at https://github.com/rdahis/baby-data-tracker. We protect our accounts with
+  two-factor login.
 - **Your own device.** Anyone who can use your unlocked phone can see your entries.
 - **People you remove.** Someone removed from your family can no longer download anything. Entries their phone
   already holds stay on it, and the app does not change the family's key.
