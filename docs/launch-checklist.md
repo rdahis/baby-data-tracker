@@ -4,8 +4,7 @@ Claude does the code. These steps need Ricardo's own accounts, money or judgemen
 Never paste a client secret, password or code into a chat: type secrets only into `npx wrangler secret put`.
 
 Status on 2026-12-29: the app is live at https://baby-data-tracker.com with open sign-up, and the old app is retired.
-Still open: two-factor login (step 5), the lawyer's checks (step 7), auto-renew for the domain (step 1) and one Google
-client (step 10). This repository, `rdahis/baby-data-tracker`, is the main one; the private `rdahis/baby-tracker` is
+Still open: the lawyer's checks (step 7) and auto-renew for the domain (step 1). This repository, `rdahis/baby-data-tracker`, is the main one; the private `rdahis/baby-tracker` is
 an archive of the old history.
 
 ## 1. Domain
@@ -73,12 +72,11 @@ testing and production.
 Whoever controls these can ship a version of the app that reads families' keys, so each needs two-factor login, with
 an authenticator app or security key, not SMS:
 
-Skipped for now (Ricardo, 2026-12-29). Do it before opening sign-ups beyond friends. When it is done, add back to
-`docs/privacy-policy.md` ("The code you run") the sentence "We protect our accounts with two-factor login."
+Done 2026-12-29. The privacy policy says so again ("The code you run").
 
-- [ ] GitHub
-- [ ] Cloudflare
-- [ ] The Google account that owns the project
+- [x] GitHub
+- [x] Cloudflare
+- [x] The Google account that owns the project
 
 ## 6. Decisions only you can make
 
@@ -154,8 +152,9 @@ Then move your family in (details in `docs/multi-family.md`, section 9):
 
 Done 2026-12-29: steps 1 to 4. Both backups are in `~/Backups`, outside any repo.
 
-Still to do by hand: step 5 (Google's Delete button did nothing), and removing the Google identity provider that
-Cloudflare Zero Trust no longer uses (Zero Trust → Integrations → Identity providers).
+Step 5 done 2026-12-29: the old Google client is deleted (restorable for 30 days). Still to do by hand, optional:
+removing the Google identity provider that Cloudflare Zero Trust no longer uses (Zero Trust → Integrations → Identity
+providers).
 
 Claude runs each of these with your OK:
 
