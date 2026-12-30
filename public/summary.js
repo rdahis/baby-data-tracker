@@ -56,3 +56,12 @@ export function median(values) {
   return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 }
 export const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
+
+// Counts of values in bins of `width`, from 0 up to `cap`; values at or over the cap share the last bin.
+// Returns [{from, to, count}], with to = null for that last bin. Used for the histograms on Trends.
+export function bins(values, width, cap) {
+  const n = Math.ceil(cap / width);
+  const out = Array.from({ length: n + 1 }, (_, i) => ({ from: i * width, to: i < n ? (i + 1) * width : null, count: 0 }));
+  for (const v of values) out[Math.min(n, Math.floor(Math.max(0, v) / width))].count += 1;
+  return out;
+}

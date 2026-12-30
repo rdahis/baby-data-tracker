@@ -29,6 +29,8 @@ export function goalsFor(birthDay, dueDay = null) {
   const correcting = (day) => preterm && correctedDays(day) < CORRECT_UNTIL_DAYS;
   // The age to compare with what babies usually do: corrected while correcting, then the age from birth.
   const devDays = (day) => (correcting(day) ? correctedDays(day) : ageDays(day));
+  // Postmenstrual age in days: weeks of pregnancy at birth plus the days since birth, for the preterm growth chart.
+  const pmaDays = (day) => 280 + correctedDays(day);
 
   // Weeks and days of pregnancy, as '34+2 weeks'.
   const weeksText = (days) => `${Math.floor(days / 7)}+${days % 7} weeks`;
@@ -83,7 +85,7 @@ export function goalsFor(birthDay, dueDay = null) {
     return n < 0 || day >= months6 ? null : Math.min(5, Math.max(1, n));
   }
 
-  return { birthDay, dueDay, preterm, gestationAtBirth, ageDays, devDays, correcting, ageText, correctedText, mlPerKg, usualMl, birthWeight, fluidTarget, wetMinimum };
+  return { birthDay, dueDay, preterm, gestationAtBirth, ageDays, devDays, pmaDays, correcting, ageText, correctedText, mlPerKg, usualMl, birthWeight, fluidTarget, wetMinimum };
 }
 
 // ---- The last 24 hours, because "today so far" always looks low in the morning ----

@@ -33,7 +33,8 @@ const legend = (series, lines) => (series.length + lines.length < 2 ? '' :
 // Columns per day. series: [{name, color, values}], stacked on top of each other or side by side.
 // lines: [{name, values, faint}], a dashed level per day to compare with. A null value draws nothing.
 // label turns a key in days into its text under the column (default: '29/12').
-export function columns({ title, days, series, lines = [], unit = '', stacked = true, label = shortDay }) {
+// tipLabel names a column in its tip (default: label); note ends the description read out by screen readers.
+export function columns({ title, days, series, lines = [], unit = '', stacked = true, label = shortDay, tipLabel = label, note = 'Values are in the table below.' }) {
   lines = lines.filter((l) => l.values.some((v) => v !== null));
   const H = 150, base = H - 20, top = 8;
   const totals = days.map((_, i) => series.reduce((a, s) => a + s.values[i], 0));
@@ -62,10 +63,10 @@ export function columns({ title, days, series, lines = [], unit = '', stacked = 
     const tip = series.map((s) => `${s.name}: ${s.values[i]}${unit}`);
     if (stacked && series.length > 1) tip.push(`Total: ${totals[i]}${unit}`);
     for (const l of lines) if (l.values[i] !== null) tip.push(`${l.name}: ${l.values[i]}${unit}`);
-    hits += `<rect class="hit" x="${x0}" y="0" width="${band}" height="${base}" data-tip="${esc([label(day), ...tip].join('\n'))}"/>`;
+    hits += `<rect class="hit" x="${x0}" y="0" width="${band}" height="${base}" data-tip="${esc([tipLabel(day), ...tip].join('\n'))}"/>`;
   });
   return `<div class="chart"><h3>${esc(title)}</h3>${legend(series, lines)}
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}. Values are in the table below.">${yAxis(max, y)}${marks}${hits}</svg></div>`;
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${title}. ${note}`)}">${yAxis(max, y)}${marks}${hits}</svg></div>`;
 }
 
 // One dot per session: time of day across, amount up.
@@ -99,20 +100,25 @@ export function trail({ title, points, color, unit }) {
   return `<div class="chart"><h3>${esc(title)}</h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}. Values are in the table below.">${s}</svg></div>`;
 }
 
-// Weight against age in days, over reference curves (the WHO centiles), each named at its right end.
-// curves: [{name, bold, points: [[days, value]]}]; points: [{days, value, label}].
-export function growthChart({ title, curves, points, color, upTo }) {
+// Weight against age in days, over reference curves (WHO or INTERGROWTH-21st centiles), each named at its right end.
+// curves: [{name, bold, points: [[days, value]]}]; points: [{days, value, label}]. The axis runs from `from` to
+// `upTo` days; ticks: [[days, text]] replaces the default labels (weeks to 13 weeks, months after).
+export function growthChart({ title, curves, points, color, upTo, from = 0, ticks = null }) {
   const H = 190, base = H - 20, top = 8, right = W - 30;
   const values = [...curves.flatMap((c) => c.points.map((p) => p[1])), ...points.map((p) => p.value)];
   const step = Math.max(...values) - Math.min(...values) > 6 ? 2 : 1;
   const min = Math.floor(Math.min(...values) / step) * step, max = Math.ceil(Math.max(...values) / step) * step;
   const y = (v) => base - ((v - min) / (max - min)) * (base - top);
-  const x = (d) => LEFT + (d / upTo) * (right - LEFT);
+  const x = (d) => LEFT + ((d - from) / (upTo - from)) * (right - LEFT);
   let s = '';
   for (let v = min; v <= max; v += step) s += `<line class="grid" x1="${LEFT}" x2="${right}" y1="${y(v)}" y2="${y(v)}"/><text x="${LEFT - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
-  // Weeks up to 13 weeks, months after that.
-  const weeks = upTo <= 91, unit = weeks ? 7 : 30.4375, gap = weeks ? (upTo > 49 ? 2 : 1) : upTo > 365 ? 3 : upTo > 183 ? 2 : 1;
-  for (let k = 0; k * unit <= upTo; k += gap) s += `<text x="${x(k * unit)}" y="${H - 4}" text-anchor="middle">${k}${k ? (weeks ? 'w' : 'm') : ''}</text>`;
+  if (!ticks) {
+    // Weeks up to 13 weeks, months after that.
+    const weeks = upTo <= 91, unit = weeks ? 7 : 30.4375, gap = weeks ? (upTo > 49 ? 2 : 1) : upTo > 365 ? 3 : upTo > 183 ? 2 : 1;
+    ticks = [];
+    for (let k = 0; k * unit <= upTo; k += gap) ticks.push([k * unit, `${k}${k ? (weeks ? 'w' : 'm') : ''}`]);
+  }
+  for (const [d, text] of ticks) s += `<text x="${x(d)}" y="${H - 4}" text-anchor="middle">${esc(text)}</text>`;
   for (const c of curves) {
     s += `<polyline class="centile ${c.bold ? 'bold' : ''}" fill="none" points="${c.points.map(([d, v]) => `${x(d)},${y(v)}`).join(' ')}"/>`;
     s += `<text x="${right + 3}" y="${y(c.points.at(-1)[1]) + 4}">${esc(c.name)}</text>`;

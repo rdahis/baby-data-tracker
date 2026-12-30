@@ -5,10 +5,10 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addDays, dayKey, dayStart, fromLocal, setTimeZone, toLocal } from '../public/time.js';
-import { byDay, median } from '../public/summary.js';
+import { bins, byDay, median } from '../public/summary.js';
 import { feedGaps, feedToJoin, groupFeeds } from '../public/feeds.js';
 import { gainPerDay, goalsFor, last24 } from '../public/goals.js';
-import { centileText, weightAt, zScore } from '../public/growth.js';
+import { centileText, pretermWeightAt, pretermZ, weightAt, zScore } from '../public/growth.js';
 import * as cr from '../public/crypto.js';
 import { Problem, clean, cleanBaby, entriesCsv, feedsCsv, fromOldExport, startFeed, stopFeed, switchSide, timerKind } from '../public/rules.js';
 
@@ -274,6 +274,30 @@ test('WHO weight for age', () => {
   assert.equal(zScore('male', 731, 12), null);
   assert.equal(zScore('male', -1, 3), null);
   assert.equal(zScore(null, 30, 4), null);
+});
+test('INTERGROWTH-21st preterm weight for postmenstrual age', () => {
+  // The published table (kg at -3, 0 and +3 SD), to the 2 decimals it is printed with.
+  const r2 = (v) => Math.round(v * 100) / 100;
+  assert.deepEqual([-3, 0, 3].map((z) => r2(pretermWeightAt('male', 40 * 7, z))), [2.25, 3.43, 5.23]);
+  assert.deepEqual([-3, 0, 3].map((z) => r2(pretermWeightAt('male', 64 * 7, z))), [5.30, 7.79, 11.44]);
+  assert.equal(r2(pretermWeightAt('male', 27 * 7, 0)), 0.67);
+  assert.deepEqual([-3, 0, 3].map((z) => r2(pretermWeightAt('female', 35 * 7, z))), [1.30, 2.07, 3.27]);
+  assert.equal(Math.abs(pretermZ('female', 35 * 7, pretermWeightAt('female', 35 * 7, 1.2816)) - 1.2816) < 1e-9, true);
+  assert.equal(centileText(pretermZ('male', 40 * 7, 3.43)), '50th centile');
+  // Outside 27 to 64 weeks, or without a sex, there is no answer.
+  assert.equal(pretermZ('male', 27 * 7 - 1, 1), null);
+  assert.equal(pretermZ('male', 64 * 7 + 1, 8), null);
+  assert.equal(pretermWeightAt(null, 40 * 7, 0), null);
+  // Postmenstrual age: born at 33+0 (7 weeks early), 3 weeks old is 36+0.
+  const g = goalsFor('2026-11-02', '2026-12-21');
+  assert.equal(g.pmaDays('2026-11-02'), 33 * 7);
+  assert.equal(g.pmaDays('2026-11-23'), 36 * 7);
+});
+test('bins count values, with the cap and over in the last bin', () => {
+  const b = bins([0, 14, 15, 44, 180, 400], 15, 180);
+  assert.equal(b.length, 13);
+  assert.deepEqual(b.slice(0, 3).map((x) => x.count), [2, 1, 1]);
+  assert.deepEqual(b.at(-1), { from: 180, to: null, count: 2 });
 });
 test('feed timer: switch adds the time to the side that was running, stop ends it', () => {
   const t0 = Date.parse('2026-12-27T01:00:00Z');
