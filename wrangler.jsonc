@@ -3,6 +3,7 @@
   // is not touched by this file: it keeps running from its last deploy until Ricardo retires it.
   "name": "baby-data-tracker",
   "main": "src/worker.js",
+  "account_id": "b359477046a71040de7b1ba125671171", // not a secret; lets the deploy action skip looking it up
   "compatibility_date": "2026-09-01",
   "send_metrics": false,
   // Served only at the custom domain. workers.dev and preview URLs stay off.

@@ -68,7 +68,11 @@ breastfeed or bottle to another feed or give it one of its own.
 The app is meant to live at https://baby-data-tracker.com: Worker `baby-data-tracker`, D1 database `baby-data-tracker`.
 [docs/launch-checklist.md](docs/launch-checklist.md) lists the steps to get it there, in order.
 
-- Publish a change: `npm test`, then `npm run deploy`. It updates the online tables first, then the app.
+- Publish a change: merge it into `main`. When CI passes on that commit, `.github/workflows/deploy.yml` runs
+  `npm run deploy`, which updates the online tables first, then the app. By hand: `npm test`, then `npm run deploy`.
+- The action needs the repository secret `CLOUDFLARE_API_TOKEN`: in Cloudflare, My Profile → API Tokens → Create
+  Token → "Edit Cloudflare Workers" template, add Account → D1 → Edit, limit it to this account and the
+  baby-data-tracker.com zone. Then `gh secret set CLOUDFLARE_API_TOKEN --env production` and paste it.
 - Secrets live only in Cloudflare: `npx wrangler secret put GOOGLE_CLIENT_SECRET`, and while the beta is invite-only,
   `BETA_EMAILS` (a JSON list of the emails allowed to start a family; anyone invited can join).
 - `/admin` shows usage counts (active families, sign-ups, entries, time of day) to the emails in the `ADMIN_EMAILS`
