@@ -1,11 +1,11 @@
 import { addDays, clock, dayKey, dayStart, deviceTimeZone, duration, fromLocal, iso, ms, setTimeZone, toLocal } from './time.js';
 import { attachTips, columns, dots, esc, growthChart, shortDay, dayRows, table, trail } from './charts.js';
-import { byDay, mean, median } from './summary.js';
+import { bins, byDay, mean, median, mergeSleeps } from './summary.js';
 import { GAP, feedGaps, feedToJoin, groupFeeds } from './feeds.js';
 import { gainPerDay, gainText, goalsFor, kg, last24 } from './goals.js';
 import { FAMILY_WIDE, KIND_OF, TYPES, clean, cleanBaby, cleanName, entriesCsv, feedsCsv, fromOldExport, startFeed, stopFeed, stopSleep, switchSide, timerKind } from './rules.js';
 import { NEWBORN_HOURS, plan } from './plan.js';
-import { CENTILES, MAX_DAYS, SEXES, centileText, weightAt, zScore } from './growth.js';
+import { CENTILES, MAX_DAYS, PRETERM_CENTILES, PRETERM_FROM_DAYS, PRETERM_TO_DAYS, SEXES, centileText, pretermWeightAt, pretermZ, weightAt, zScore } from './growth.js';
 import * as store from './store.js';
 import * as cr from './crypto.js';
 import qrcode from './vendor/qrcode.js';
@@ -26,6 +26,7 @@ let G = null;             // goals for the baby shown (goals.js)
 let historyDays = 7;
 let filter = 'all';
 let range = 7;
+let standard = null;      // the weight chart for a preterm baby: 'preterm', 'who', or null to pick by age
 let skew = 0;             // server clock minus phone clock, so timers agree on every phone
 const now = () => Date.now() + skew;
 let lastChange = 0;       // when this phone last saw a change, for polling faster just after one
@@ -507,6 +508,15 @@ function drawTrends() {
   const nothing = (text) => `<p class="empty">${text}</p>`;
   const inRange = (list) => list.filter((e) => dayKey(ms(e.started_at)) >= days[0]);
   const newest = [...rows].reverse();
+  // A histogram: how many sessions fell in each bin, stacked by series. Empty bins past the last full one are left off.
+  const histogram = ({ title, series, unit, width, cap, label, tipLabel }) => {
+    const counted = series.map((x) => ({ ...x, values: bins(x.values, width, cap).map((b) => b.count) }));
+    let n = counted[0].values.length;
+    while (n > 1 && counted.every((x) => !x.values[n - 1])) n -= 1;
+    const keys = bins([], width, cap).slice(0, n);
+    return columns({ title, unit, days: keys.map((_, i) => i), series: counted.map((x) => ({ ...x, values: x.values.slice(0, n) })),
+      label: (i) => label(keys[i]), tipLabel: (i) => tipLabel(keys[i]), note: 'Each column counts the sessions in that range.' });
+  };
 
   let html = `${babyChips()}<div class="chips">${[7, 14, 30].map((n) => `<button data-range="${n}" aria-pressed="${range === n}">${n} days</button>`).join('')}</div>`;
 
@@ -541,8 +551,16 @@ function drawTrends() {
   const slept = (r) => r.sleepMs > 0, finished = inRange(data.sleeps).filter((s) => s.ended_at);
   const longest = finished.length ? Math.max(...finished.map((s) => ms(s.ended_at) - ms(s.started_at))) : null;
   const sleepAverage = average(slept, (r) => r.sleepMs);
+  // Naps: sleeps that started between 07:00 and 19:00, with sleeps logged twice merged into one.
+  const hourOf = (t) => Number(toLocal(t).slice(11, 13));
+  const naps = mergeSleeps(finished, now()).filter(([a]) => hourOf(a) >= 7 && hourOf(a) < 19).map(([a, b]) => (b - a) / 60000);
+  const hm = (min) => `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`;
   html += section('sleeps', 'Sleep', !rows.some(slept) ? nothing('No sleep logged in this period.') :
-    `<div class="tiles">${tile('average per full day', sleepAverage === null ? null : duration(sleepAverage))}${tile('longest stretch', longest === null ? null : duration(longest))}</div>`
+    `<div class="tiles">${tile('average per full day', sleepAverage === null ? null : duration(sleepAverage))}${tile('longest stretch', longest === null ? null : duration(longest))}${naps.length ? tile('typical nap', duration(median(naps) * 60000)) : ''}</div>`
+    + (naps.length ? histogram({ title: 'Length of each nap (hours:minutes)', unit: naps.length === 1 ? ' nap' : ' naps', width: 15, cap: 180,
+      series: [{ name: 'Naps', color: 'var(--sleeps)', values: naps }],
+      label: (b) => (b.to === null ? `${hm(b.from)}+` : hm(b.from)), tipLabel: (b) => (b.to === null ? `${hm(b.from)} or longer` : `${hm(b.from)} to ${hm(b.to)}`) })
+      + '<p class="today">Naps are sleeps that started between 07:00 and 19:00.</p>' : '')
     + table(['Day', 'Total sleep'], newest.map((r) => [shortDay(r.day), duration(r.sleepMs)])));
 
   const target = G.fluidTarget(today, data.weights), targets = days.map((d) => G.fluidTarget(d, data.weights)?.ml ?? null);
@@ -550,6 +568,10 @@ function drawTrends() {
     `Target today: ${target.perKg} ml × ${kg(target.grams)}${target.usesBirth ? ` (birth weight, until ${name} is back above it)` : ''} = ${target.ml} ml. Breastfeeds are not in the ml, so on days with breastfeeds ${name} drank more than the bars show.${G.preterm ? ` This guide was written for babies born at term. ${name} was born early, so follow your hospital's or nurse's plan where it differs.` : ''} <a href="/sources">Where these numbers come from</a>`;
   // Feeds count on the day they started, so one that began before the period is left out.
   const feeds = groupFeeds(data.feeds, now()).filter((f) => dayKey(f.start) >= days[0]), fed = (r) => r.feeds > 0, gap = median(feedGaps(feeds));
+  // Bins of 10, 20, 30 or 50 ml, whichever is the smallest that fits the biggest bottle in about 12 columns.
+  const bottles = inRange(data.feeds).filter((p) => p.kind === 'bottle');
+  const biggest = Math.max(0, ...bottles.map((b) => b.volume_ml));
+  const bottleWidth = [10, 20, 30, 50].find((w) => biggest < w * 12) ?? 50;
   html += section('feeds', 'Feeds', !feeds.length ? nothing('No feeds logged in this period.') :
     `<div class="tiles">${tile('average per full day', round(average(fed, (r) => r.feeds)))}${tile('typical gap, start to start', gap === null ? null : duration(gap))}</div>`
     + columns({ title: 'Feeds per day', days, series: [{ name: 'Breast only', color: 'var(--blue)', values: rows.map((r) => r.breastOnly) },
@@ -557,6 +579,10 @@ function drawTrends() {
     + (rows.some((r) => r.breastMilkMl + r.formulaMl) ? columns({ title: 'Bottle milk per day (ml)', days, unit: ' ml', series: [{ name: 'Breast milk', color: 'var(--blue)', values: rows.map((r) => r.breastMilkMl) }, { name: 'Formula', color: 'var(--orange)', values: rows.map((r) => r.formulaMl) }],
       lines: [{ name: 'Target', values: targets }, { name: 'Usual from week 4', values: days.map(G.usualMl), faint: true }] }) : '')
     + (targetNote ? `<p class="today">${targetNote}</p>` : '')
+    + (bottles.length ? histogram({ title: 'Size of each bottle (ml)', unit: '', width: bottleWidth, cap: bottleWidth * 12,
+      series: [{ name: 'Breast milk', color: 'var(--blue)', values: bottles.filter((b) => b.milk !== 'formula').map((b) => b.volume_ml) },
+        { name: 'Formula', color: 'var(--orange)', values: bottles.filter((b) => b.milk === 'formula').map((b) => b.volume_ml) }],
+      label: (b) => (b.to === null ? `${b.from}+` : String(b.from)), tipLabel: (b) => (b.to === null ? `${b.from} ml or more` : `${b.from} to ${b.to - 1} ml`) }) : '')
     + table(['Day', 'Feeds', 'Breast only', 'Breast + bottle', 'Bottle only', 'Breast milk ml', 'Formula ml', 'Target ml'],
       newest.map((r) => [shortDay(r.day), r.feeds, r.breastOnly, r.both, r.bottleOnly, r.breastMilkMl, r.formulaMl, G.fluidTarget(r.day, data.weights)?.ml ?? '–'])));
 
@@ -574,7 +600,33 @@ function drawTrends() {
   const sex = SEXES[baby().sex] ? baby().sex : null;
   const whoDays = (w) => G.devDays(dayKey(ms(w.started_at)));
   const whoZ = (w) => (sex ? zScore(sex, whoDays(w), w.weight_g / 1000) : null);
+  // Preterm babies also have the INTERGROWTH-21st preterm curves, by postmenstrual age, from 27 to 64 weeks.
+  const pmaDays = (w) => G.pmaDays(dayKey(ms(w.started_at)));
+  const pretermZw = (w) => (sex && G.preterm ? pretermZ(sex, pmaDays(w), w.weight_g / 1000) : null);
+  const weeksText = (d) => `${Math.floor(d / 7)}+${d % 7} weeks`;
+  const pretermChart = (list) => {
+    const onChart = list.filter((w) => pretermZw(w) !== null);
+    if (!onChart.length) return `<p class="today">The preterm curves cover 27 to 64 weeks of postmenstrual age (weeks of pregnancy at birth plus weeks since birth). ${esc(babyName())} is past them, so use the WHO chart.</p>`;
+    const first = Math.min(...onChart.map(pmaDays)), last = Math.max(...onChart.map(pmaDays));
+    const from = Math.max(PRETERM_FROM_DAYS, Math.floor(first / 7) * 7);
+    const upTo = Math.min(PRETERM_TO_DAYS, Math.max(from + 56, Math.ceil(last / 7) * 7 + 28));
+    const gap = upTo - from > 16 * 7 ? 4 : 2, ticks = [];
+    for (let d = from; d <= upTo; d += gap * 7) ticks.push([d, `${d / 7}w`]);
+    return growthChart({
+      title: `Weight for postmenstrual age (kg), INTERGROWTH-21st curves for preterm ${SEXES[sex].toLowerCase()}s`, color: 'var(--weights)', from, upTo, ticks,
+      curves: PRETERM_CENTILES.map(([c, z]) => ({ name: `${c}${c === 3 ? 'rd' : 'th'}`, bold: c === 50, points: Array.from({ length: 41 }, (_, i) => [from + (upTo - from) * i / 40, pretermWeightAt(sex, from + (upTo - from) * i / 40, z)]) })),
+      points: onChart.map((w) => {
+        const day = dayKey(ms(w.started_at));
+        return { days: pmaDays(w), value: w.weight_g / 1000, label: `${shortDay(day)}, ${weeksText(pmaDays(w))} postmenstrual\n${kg(w.weight_g)}, ${centileText(pretermZw(w))}` };
+      }),
+    }) + `<p class="today">For babies born before 37 weeks. Postmenstrual age is the weeks of pregnancy at birth plus the weeks since birth: ${esc(babyName())} was born at ${G.gestationAtBirth}. The lines show the weights of 3, 10, 50, 90 and 97 in 100 healthy preterm babies at each age.${onChart.length < list.length ? ' Weighings before 27 weeks or after 64 weeks are not on this chart.' : ''} At 64 weeks (about 6 months corrected) these curves meet the WHO's. <a href="/sources">Sources</a></p>`;
+  };
+  // A preterm baby sees the preterm chart until 64 weeks, then the WHO chart, unless a parent picked one.
+  const shownStandard = !sex || !G.preterm ? 'who' : standard ?? (G.pmaDays(today) <= PRETERM_TO_DAYS ? 'preterm' : 'who');
+  const standardChips = !sex || !G.preterm ? '' : `<div class="chips">${[['preterm', 'Preterm curves'], ['who', 'WHO curves']]
+    .map(([k, t]) => `<button data-standard="${k}" aria-pressed="${shownStandard === k}">${t}</button>`).join('')}</div>`;
   const weightChart = (list) => {
+    if (shownStandard === 'preterm') return pretermChart(list);
     const onChart = list.filter((w) => whoZ(w) !== null);
     const plain = trail({ title: 'All weighings (kg)', color: 'var(--weights)', unit: ' kg', points: list.map((w) => {
       const day = dayKey(ms(w.started_at));
@@ -595,10 +647,11 @@ function drawTrends() {
   };
   html += section('weights', 'Weight', !weights.length ? nothing('No weighings yet.') :
     `<div class="tiles">${tile('latest', kg(newestWeight.weight_g))}${tile('since the weighing before', gain === null ? null : gainText(gain))}${born && born !== newestWeight ? tile('since birth', `${newestWeight.weight_g < born.weight_g ? '−' : '+'}${Math.abs(newestWeight.weight_g - born.weight_g)} g`) : ''}</div>`
-    + weightChart(weights)
-    + table(['Day', 'Age', 'Weight', 'Change', ...(sex ? ['WHO'] : [])], [...weights].reverse().map((w) => {
-      const day = dayKey(ms(w.started_at)), change = gainPerDay(w, weights), z = whoZ(w);
-      return [shortDay(day), ageLabel(day), kg(w.weight_g), change === null ? '–' : gainText(change), ...(sex ? [z === null ? '–' : centileText(z).replace(' centile', '')] : [])];
+    + standardChips + weightChart(weights)
+    + table(['Day', 'Age', 'Weight', 'Change', ...(sex ? ['WHO'] : []), ...(sex && G.preterm ? ['Preterm'] : [])], [...weights].reverse().map((w) => {
+      const day = dayKey(ms(w.started_at)), change = gainPerDay(w, weights), z = whoZ(w), zp = pretermZw(w);
+      const c = (v) => (v === null ? '–' : centileText(v).replace(' centile', ''));
+      return [shortDay(day), ageLabel(day), kg(w.weight_g), change === null ? '–' : gainText(change), ...(sex ? [c(z)] : []), ...(sex && G.preterm ? [c(zp)] : [])];
     })));
 
   html += `<section class="card"><h2>Download all data</h2>${downloadButtons()}</section>`;
@@ -1111,6 +1164,7 @@ main.addEventListener('click', (e) => {
   if (b.dataset.baby) { babyId = b.dataset.baby; localStorage.setItem('baby', babyId); render(); }
   if (b.dataset.filter) { filter = b.dataset.filter; render(); }
   if (b.dataset.range) { range = Number(b.dataset.range); render(); }
+  if (b.dataset.standard) { standard = b.dataset.standard; render(); }
   if (b.dataset.csv) downloadCsv(b.dataset.csv);
   if ('more' in b.dataset) { historyDays += 7; render(); }
   if (b.dataset.id) {

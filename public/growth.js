@@ -130,3 +130,31 @@ export function centileText(z) {
   const n = Math.round(c), end = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
   return `${n}${end} centile`;
 }
+
+// INTERGROWTH-21st Postnatal Growth Standards for Preterm Infants (Villar and others, Lancet Global Health 2015), for
+// babies born before 37 weeks, from 27 to 64 weeks of postmenstrual age: weeks of pregnancy at birth plus weeks since
+// birth. The study's own equations for the mean and SD of log weight (kg) at x weeks, as in the gigs R package; they
+// match the published table to within 0.005 kg. At 64 weeks the curves meet the WHO's, which take over from there.
+export const PRETERM_FROM_DAYS = 27 * 7, PRETERM_TO_DAYS = 64 * 7;
+// The centile lines INTERGROWTH-21st draws, and their z-scores.
+export const PRETERM_CENTILES = [[3, -1.881], [10, -1.2816], [50, 0], [90, 1.2816], [97, 1.881]];
+
+function pretermMuSigma(sex, pmaDays) {
+  if (!WEIGHT[sex] || pmaDays < PRETERM_FROM_DAYS || pmaDays > PRETERM_TO_DAYS) return null;
+  const x = pmaDays / 7;
+  const mu = 2.591277 - 0.01155 * x ** 0.5 - 2201.705 * x ** -2 + (sex === 'male' ? 0.0911639 : 0);
+  const sigma = 0.1470258 + 505.92394 / x ** 2 - 140.0576 / x ** 2 * Math.log(x);
+  return [mu, sigma];
+}
+
+// The weight in kg at a z-score, at a postmenstrual age in days; null outside 27 to 64 weeks or without a sex.
+export function pretermWeightAt(sex, pmaDays, z) {
+  const p = pretermMuSigma(sex, pmaDays);
+  return p ? Math.exp(p[0] + z * p[1]) : null;
+}
+
+// The z-score of a weight in kg at a postmenstrual age in days.
+export function pretermZ(sex, pmaDays, kg) {
+  const p = pretermMuSigma(sex, pmaDays);
+  return p ? (Math.log(kg) - p[0]) / p[1] : null;
+}

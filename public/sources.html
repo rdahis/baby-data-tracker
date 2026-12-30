@@ -56,8 +56,7 @@
     <p>With the baby's sex set in Settings, the Weight chart shows the WHO Child Growth Standards for weight, from birth
       to 2 years: the weights that 3, 15, 50, 85 and 97 in 100 healthy breastfed babies are under at each age, and the
       centile of each weighing. For babies born early the chart starts at the due date and uses the corrected age.
-      Weighings before the due date are left off, since these curves are for babies born at term. Neonatal units use
-      separate preterm charts until then.</p>
+      Weighings before the due date are left off, since these curves are for babies born at term.</p>
     <ul>
       <li>WHO Multicentre Growth Reference Study Group (2006), <i>WHO Child Growth Standards: Length/height-for-age,
         weight-for-age, weight-for-length, weight-for-height and body mass index-for-age. Methods and development.</i>
@@ -67,6 +66,21 @@
         agreed in 2012 to use the WHO standards from birth to 2 years.</li>
     </ul>
 
+    <h2>Weight for babies born early</h2>
+    <p>For a baby born before 37 weeks, the Weight card also offers the INTERGROWTH-21st preterm curves. They plot
+      weight against postmenstrual age, the weeks of pregnancy at birth plus the weeks since birth, from 27 to 64 weeks.
+      A baby born at 33 weeks who is 3 weeks old is at 36 weeks. So one chart serves every birth week: a baby born at
+      35 weeks starts at 35, one born at 30 weeks starts at 30. The lines show the weights that 3, 10, 50, 90 and 97 in
+      100 healthy preterm babies are under at each age. The app shows these curves until 64 weeks (about 6 months
+      corrected), where they meet the WHO curves, then switches to the WHO chart; either can be picked at any time.
+      Babies born at 37 weeks or later are born at term and use the WHO chart from birth.</p>
+    <ul>
+      <li>Villar J. and others (2015), "Postnatal growth standards for preterm infants: the Preterm Postnatal Follow-up
+        Study of the INTERGROWTH-21st Project", <i>Lancet Global Health</i> 3(11): e681–e691. The study followed 201
+        healthy babies born between 26 and 37 weeks. The app uses the study's equations for the mean and spread of
+        weight at each age, as implemented in the gigs R package (London School of Hygiene and Tropical Medicine); they
+        match the published INTERGROWTH-21st tables to within 0.005 kg.</li>
+    </ul>
     <h2>Next up and the day plan</h2>
     <p>Before 8 weeks the app shows only a rough rhythm for the next 6 hours, since newborns keep no schedule. From 8 weeks
       it plans naps until bedtime. It starts from these awake times (minutes between sleeps), usual nap lengths and
